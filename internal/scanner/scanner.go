@@ -100,6 +100,15 @@ type Options struct {
 	RequireIgnoreReason bool
 	// WarnUnusedIgnores reports suppression comments that suppress nothing.
 	WarnUnusedIgnores bool
+	// Published scans a registry artifact: the code in dist/ and build/ is what runs, and
+	// files that are too large or minified to analyze are worth a warning.
+	Published bool
+	// NoSuppressions ignores 'mcp-guard:ignore' comments: the authors of third-party code
+	// do not get to hide findings from the person vetting it.
+	NoSuppressions bool
+	// DisplayRoot, when set, replaces the Root directory in every reported path, so that a
+	// downloaded package has stable paths and fingerprints.
+	DisplayRoot string
 }
 
 // PathRule disables rules for files whose path (relative to the scan root) matches Glob.
@@ -225,6 +234,8 @@ func Scan(opts Options) (*Result, error) {
 		wg.Wait()
 	}
 
+	minified := 0
+
 	// prepare loads and extracts a file; nil means it was skipped (already accounted for).
 	prepare := func(p string) *source.File {
 		f, skip, err := load(p, opts)
@@ -241,6 +252,9 @@ func Scan(opts Options) (*Result, error) {
 		}
 		if f == nil {
 			return nil
+		}
+		if opts.Published && isMinified(f) {
+			minified++
 		}
 		if o := extractSafe(f, opts); o.reason != "" {
 			res.account(f, o)
@@ -280,10 +294,42 @@ func Scan(opts Options) (*Result, error) {
 		res.checkCross(active, opts, pending, ix.resolve)
 	}
 
+	if opts.Published && res.Skipped.TooLarge > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%d files larger than %d bytes were not analyzed; raise --max-file-size to include them", res.Skipped.TooLarge, opts.MaxFileSize))
+	}
+	if minified > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%d files are minified or bundled: they are hard to analyze, so finding nothing in them says little; scan the source repository too", minified))
+	}
+	if opts.DisplayRoot != "" && info.IsDir() {
+		res.relabel(filepath.ToSlash(filepath.Clean(opts.Root))+"/", opts.DisplayRoot+"/")
+	}
 	sort.Strings(res.Warnings)
 	sort.Slice(res.Inventory, func(i, j int) bool { return res.Inventory[i].File < res.Inventory[j].File })
 	res.Findings = postprocess(res.Findings, opts)
 	return res, nil
+}
+
+// relabel rewrites the from prefix of reported paths.
+func (res *Result) relabel(from, to string) {
+	r := strings.NewReplacer(from, to)
+	for i := range res.Findings {
+		res.Findings[i].File = r.Replace(res.Findings[i].File)
+		res.Findings[i].Message = r.Replace(res.Findings[i].Message)
+	}
+	for i := range res.Inventory {
+		res.Inventory[i].File = r.Replace(res.Inventory[i].File)
+	}
+	for i := range res.Warnings {
+		res.Warnings[i] = r.Replace(res.Warnings[i])
+	}
+}
+
+// isMinified reports whether f is JavaScript packed into very long lines.
+func isMinified(f *source.File) bool {
+	if f.Language != source.TypeScript { // JavaScript included
+		return false
+	}
+	return len(f.Content) > 5000 && len(f.Content)/(strings.Count(f.Content, "\n")+1) > 500
 }
 
 // account folds the outcome of analyzing f into the result. The caller holds the lock.
@@ -448,7 +494,10 @@ func runSafe(f *source.File, active []rules.Rule, opts Options, resolve rules.Re
 		for _, r := range active {
 			out = append(out, r.Check(f)...)
 		}
-		fs, warnings := suppress(f, out, opts.RequireIgnoreReason, opts.WarnUnusedIgnores)
+		fs, warnings := out, []string(nil)
+		if !opts.NoSuppressions {
+			fs, warnings = suppress(f, out, opts.RequireIgnoreReason, opts.WarnUnusedIgnores)
+		}
 		return outcome{fs: fs, warnings: warnings, pending: pending, analyzed: true}
 	})
 }
@@ -459,7 +508,10 @@ func crossSafe(g *source.File, active []rules.Rule, calls []rules.CrossCall, res
 	o := guarded(opts.FileTimeout, func() outcome {
 		fs, next := rules.CheckCross(active, g, calls, resolve, done)
 		more = next
-		fs, warnings := suppress(g, fs, opts.RequireIgnoreReason, false)
+		var warnings []string
+		if !opts.NoSuppressions {
+			fs, warnings = suppress(g, fs, opts.RequireIgnoreReason, false)
+		}
 		return outcome{fs: fs, warnings: warnings}
 	})
 	if o.reason != "" {
@@ -492,7 +544,8 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if p != root && (skipDirs[d.Name()] || matchAny(opts.Ignore, rel) || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())])) {
+			published := opts.Published && (d.Name() == "dist" || d.Name() == "build")
+			if p != root && (skipDirs[d.Name()] && !published || matchAny(opts.Ignore, rel) || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())])) {
 				return filepath.SkipDir
 			}
 			return nil

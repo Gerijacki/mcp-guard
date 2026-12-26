@@ -130,9 +130,34 @@ func (f *File) dropShadowed(t *aliasTable) {
 	}
 }
 
+// Published npm packages are often TypeScript compiled to CommonJS, which spells imported
+// calls as (0, child_process_1.exec)(cmd) and default imports as node_fetch_1.default(url).
+var (
+	cjsCallRe    = regexp.MustCompile(`\(0,[ \t]*([\w$]+(?:\.[\w$]+)+)\)`)
+	cjsDefaultRe = regexp.MustCompile(`\b(node_fetch|axios)_\d+\.default\b`)
+)
+
+func uncompile(stmt string) string {
+	if strings.Contains(stmt, "(0,") {
+		stmt = cjsCallRe.ReplaceAllString(stmt, "$1")
+	}
+	if strings.Contains(stmt, ".default") {
+		stmt = cjsDefaultRe.ReplaceAllStringFunc(stmt, func(m string) string {
+			if strings.HasPrefix(m, "axios") {
+				return "axios"
+			}
+			return "fetch"
+		})
+	}
+	return stmt
+}
+
 // canonicalize rewrites the imported aliases used in stmt to their canonical spelling.
 // Attribute names (obj.run) and the contents of strings are left alone.
 func (f *File) canonicalize(stmt string) string {
+	if f.Language == TypeScript {
+		stmt = uncompile(stmt)
+	}
 	if f.aliases == nil {
 		f.aliases = f.buildAliases()
 	}
