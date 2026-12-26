@@ -18,6 +18,8 @@ var (
 	// types.Tool(name=..., description=..., inputSchema=...) in list_tools handlers
 	pyToolCtorRe  = regexp.MustCompile(`\b(?:types\.)?Tool\s*\(`)
 	pyFieldDescRe = regexp.MustCompile(`\bdescription\s*=\s*`)
+	// SDK v2 low-level server: Server("x", on_call_tool=handler)
+	pyOnHandlerRe = regexp.MustCompile(`\bon_(call_tool|read_resource|get_prompt)\s*=\s*(?:self\.)?([A-Za-z_]\w*)`)
 )
 
 var pyReceiverRe = regexp.MustCompile(`@[ \t]*([A-Za-z_][\w.]*)\.\w+$`)
@@ -135,6 +137,33 @@ func extractPython(f *source.File) []source.Tool {
 		if !hasTool(tools, t.Name) {
 			tools = append(tools, t)
 		}
+	}
+
+	// SDK v2 low-level handlers, passed to the Server constructor.
+	for _, m := range pyOnHandlerRe.FindAllStringSubmatchIndex(k, -1) {
+		name := s[m[4]:m[5]]
+		defRe := cachedRegexp(`(?m)^([ \t]*)(?:async[ \t]+)?def[ \t]+(` + regexp.QuoteMeta(name) + `)[ \t]*\(`)
+		loc := defRe.FindStringSubmatchIndex(s)
+		if loc == nil || hasTool(tools, name) {
+			continue
+		}
+		fn, ok := pyFunction(f, loc)
+		if !ok || len(fn.params) == 0 {
+			continue
+		}
+		// The signature is (ctx, params): only the last one carries model input.
+		t := source.Tool{
+			Name: name, Dispatcher: true, Params: fn.params[len(fn.params)-1:],
+			Annotations: map[string]string{}, Line: f.LineAt(m[0]),
+		}
+		switch s[m[2]:m[3]] {
+		case "read_resource":
+			t.Kind = "resource"
+		case "get_prompt":
+			t.Kind = "prompt"
+		}
+		f.SetBody(&t, fn.bodyFrom, fn.bodyTo)
+		tools = append(tools, t)
 	}
 
 	// Metadata-only tool definitions (low-level Server.list_tools style).
