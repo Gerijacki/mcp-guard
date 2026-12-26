@@ -104,7 +104,17 @@ func main() {
 	latest := flag.Bool("latest", false, "scan default branches instead of pinned commits")
 	update := flag.Bool("update", false, "rewrite the expectations with the current results")
 	summary := flag.String("summary", os.Getenv("GITHUB_STEP_SUMMARY"), "append a markdown report to this file")
+	recall := flag.Bool("recall", false, "run the recall benchmark over published advisories")
+	recallPath := flag.String("recall-corpus", filepath.Join("benchmark", "recall.yaml"), "recall corpus file")
 	flag.Parse()
+
+	if *recall {
+		if err := runRecall(*recallPath, *workdir, *summary); err != nil {
+			fmt.Fprintln(os.Stderr, "accuracy:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if err := run(*corpusPath, *workdir, *latest, *update, *summary); err != nil {
 		fmt.Fprintln(os.Stderr, "accuracy:", err)

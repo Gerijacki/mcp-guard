@@ -140,6 +140,8 @@ func (t Tool) Hint(name string) string { return t.Annotations[strings.ToLower(na
 // Func is a function or method defined in a file. Rules use the ones that are not MCP
 // handlers to follow a tool's tainted arguments into helpers.
 type Func struct {
+	// Owner is the class of a static method: it is only called as Owner.Name(...).
+	Owner  string
 	Name   string
 	Params []string
 	// BodyFrom/BodyTo are the byte offsets [from, to) of the body; BodyStart/BodyEnd its lines.

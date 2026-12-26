@@ -84,6 +84,7 @@ jobs:
         with:
           go-version: stable
       - run: go run ./tools/accuracy
+      - run: go run ./tools/accuracy -recall
 
   govulncheck:
     runs-on: ubuntu-latest

@@ -46,6 +46,8 @@ go test ./internal/report ./internal/extract -update   # refresh golden files af
 
 `go run ./tools/accuracy` scans the public MCP repositories pinned in `benchmark/corpus.yaml` and fails if extracted tools or findings change, if a finding has no label, or if per-rule precision (tp/(tp+fp) over the labels) drops below `min-precision` (CI job `accuracy`). When a heuristic change moves the numbers, inspect every new or missing finding. Only then refresh the expectations with `-update` (new findings are written as `label: todo`; set each to `tp` or `fp` with a note), and justify the change in the commit message. Today every labelled finding is a true positive: keep precision that high. A rule that is noisy on real repositories must be narrowed, not accepted (MCPG017 was cut to single files for that reason). `.github/workflows/canary.yml` runs `-latest` weekly against default branches to detect SDK API drift, and it tests the published Action.
 
+`go run ./tools/accuracy -recall` measures recall on the published advisories in `benchmark/recall.yaml` (same CI job). Cases are split by repository into `dev` and `holdout`: look only at `dev` cases when changing rules, and do not open the code of `holdout` misses. A new hit must be read against the advisory before it is recorded as `detected`.
+
 Robustness: `FuzzAnalyze` (CI job `fuzz`) and `TestPathologicalInputs` (skipped with `-short`; CI runs it without `-race`) guard the lexer/extractors against panics and super-linear blowups.
 
 ## CI, release and distribution

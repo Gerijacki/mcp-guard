@@ -86,7 +86,8 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 
 - **Name-based resolution:** helpers are matched by name, not by import graph or types. Ambiguous names are skipped, which favors precision over recall. Methods called through other receivers, aliases of local helpers (`from x import f as g`) and dynamic dispatch are not followed. Sink aliases are only resolved for the standard modules listed in `imports.go`.
 - **Flow-insensitive to branches:** a check in one `if` branch counts for the whole handler (favoring fewer false positives).
-- **Heuristic parsing:** unusual formatting (e.g. a return type containing `{` before a TS arrow body) can make extraction miss a tool.
+- **Heuristic parsing:** unusual formatting can make extraction miss a tool. JavaScript regular expression literals are told apart from division by what precedes them.
+- **Instance methods:** helpers called as `object.method(...)` are not followed (static methods called by class name are).
 - **No cross-file config for MCPG008:** auth configured in another module is not seen.
 - **Static descriptions only:** a description built at runtime (f-strings, constants from another module) is invisible to MCPG007 and MCPG016.
 
@@ -108,6 +109,7 @@ The planned upgrade path is a proper AST (tree-sitter via a pure-Go runtime, or 
 | Golden files | `internal/extract` and `internal/report` (`-update` to refresh) | any change in what is extracted or in the text/JSON/SARIF/Markdown/GitHub output; SARIF conformance is checked structurally |
 | End-to-end | `cmd/mcp-guard/main_test.go` | the built binary: exit codes, every rule firing on the example server, the repo scanning clean |
 | Accuracy benchmark | `tools/accuracy`, `benchmark/corpus.yaml`, CI job `accuracy` | new false positives or lost detections on real MCP repositories at pinned commits; every finding is labelled tp/fp and the per-rule precision is gated |
+| Recall benchmark | `tools/accuracy -recall`, `benchmark/recall.yaml` | lost detections of published MCP vulnerabilities; `dev` cases guide changes, `holdout` cases measure whether they generalize |
 | SDK drift canary | `.github/workflows/canary.yml` (weekly) | SDKs changing their registration API (extracted tools drop on default branches), a broken published Action |
 | Fuzzing | `FuzzAnalyze`, CI job `fuzz` | panics, invalid positions, non-idempotent rules, and findings that change when a comment line is added |
 | Pathological inputs | `TestPathologicalInputs` | super-linear behavior on 1 MiB adversarial files |

@@ -229,6 +229,75 @@ func enclosingEnd(skeleton string, from, end int) int {
 	return end
 }
 
+// skipTSType returns the offset just past the type annotation that starts at i: what follows
+// is the "{" or "=>" of the function body, or whatever else ends the declaration.
+func skipTSType(s string, i int) int {
+	for i < len(s) {
+		i = source.SkipSpace(s, i)
+		if i >= len(s) {
+			break
+		}
+		switch c := s[i]; {
+		case c == '{' || c == '[' || c == '(' || c == '"' || c == '\'':
+			if c == '"' || c == '\'' {
+				_, end, ok := source.ParseStringLiteral(s, i, source.TypeScript)
+				if !ok {
+					return i
+				}
+				i = end
+			} else if close := source.MatchClose(s, i, source.TypeScript); close > 0 {
+				i = close + 1
+			} else {
+				return i
+			}
+		case isIdentByte(c):
+			for i < len(s) && (isIdentByte(s[i]) || s[i] == '.') {
+				i++
+			}
+		default:
+			return i
+		}
+		// What may follow a type atom and still belong to the type.
+		for i < len(s) {
+			j := source.SkipSpace(s, i)
+			if j >= len(s) {
+				return j
+			}
+			if s[j] == '<' {
+				depth := 0
+				for ; j < len(s); j++ {
+					if s[j] == '<' {
+						depth++
+					} else if s[j] == '>' && s[j-1] != '=' {
+						if depth--; depth == 0 {
+							break
+						}
+					}
+				}
+				i = min(j+1, len(s))
+				continue
+			}
+			if strings.HasPrefix(s[j:], "[]") {
+				i = j + 2
+				continue
+			}
+			break
+		}
+		j := source.SkipSpace(s, i)
+		switch {
+		case j < len(s) && (s[j] == '|' || s[j] == '&'):
+			i = j + 1
+		case strings.HasPrefix(s[j:], "is ") || strings.HasPrefix(s[j:], "extends "):
+			i = j + strings.IndexByte(s[j:], ' ')
+		case strings.HasPrefix(s[j:], "=>") && s[i-1] == ')': // a function type: (a) => void
+			i = j + 2
+		default:
+			return j
+		}
+	}
+	return i
+}
+
 var tsFixedRe = regexp.MustCompile(`([A-Za-z_$][\w$]*)\s*:\s*z\s*\.\s*(?:coerce\s*\.\s*)?(?:number|boolean|bigint|enum|nativeEnum|literal|int)\b`)
 
 // tsFixedParams returns the keys of a zod schema declared as numbers, booleans, enums or literals.
@@ -279,6 +348,9 @@ func tsHandler(f *source.File, off, limit int) ([]string, int, int, bool) {
 		}
 		params = jsParams(s[i+1 : close])
 		i = close + 1
+		if j := source.SkipSpace(s, i); j < len(s) && s[j] == ':' {
+			i = skipTSType(s, j+1) // a return type such as Promise<{ a: string }> is not the body
+		}
 	case isIdentByte(s[i]):
 		j := i
 		for j < len(s) && isIdentByte(s[j]) {
@@ -330,8 +402,14 @@ func tsResolveFunc(s, name string) (int, bool) {
 // "({ path, content }: Args, extra)" -> [path content extra].
 func jsParams(inner string) []string {
 	var out []string
+	open := 0 // unclosed "<": "a: Record<string, unknown>" is one parameter
 	for _, seg := range source.SplitArgs(inner, 0, len(inner), source.TypeScript) {
 		p := strings.TrimPrefix(seg.Text(inner), "...")
+		continued := open > 0
+		open += strings.Count(p, "<") - strings.Count(p, ">") + strings.Count(p, "=>")
+		if continued {
+			continue
+		}
 		if p == "" {
 			continue
 		}

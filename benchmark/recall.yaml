@@ -1,0 +1,588 @@
+# Recall benchmark: published advisories for MCP servers, each pinned at the commit just
+# before its fix. Run with: go run ./tools/accuracy -recall
+#
+# Cases are split by repository into "dev" and "holdout". Rules may be changed after
+# looking at dev cases only; holdout measures how those changes generalize.
+criteria: >-
+  Every GitHub-reviewed advisory for npm, PyPI or Go published from April 2025 to December 2026
+  whose summary names MCP and whose first CWE is 22, 77, 78, 88, 89, 94, 502 or 918, with a fix
+  commit or merged pull request linked, where the flaw is reached by input arriving through a
+  tool, resource or prompt call of an MCP server. One case per fix commit and rule. Cases are
+  not chosen by whether the scanner finds them.
+cases:
+  - advisory: GHSA-4pxc-9x5p-39fc
+    repo: CircleCI-Public/mcp-server-circleci
+    commit: 8787136b6c8bf72752ebcffad1520c2a847b5276
+    language: typescript
+    rule: MCPG001
+    summary: "CircleCI MCP Server: Path Traversal / Arbitrary File Write"
+    files:
+      - "src/lib/file-output/safePaths.ts"
+      - "src/lib/pipeline-job-logs/getJobLogs.ts"
+      - "src/lib/usage-api/findUnderusedResourceClasses.ts"
+      - "src/lib/usage-api/getUsageApiData.ts"
+      - "src/tools/downloadUsageApiData/inputSchema.ts"
+      - "src/tools/findUnderusedResourceClasses/inputSchema.ts"
+      - "src/tools/getBuildFailureLogs/inputSchema.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-m9x7-h9px-p447
+    repo: CircleCI-Public/mcp-server-circleci
+    commit: c25965d71078b69701a022a8dda0645d110aaf8b
+    language: typescript
+    rule: MCPG004
+    summary: "CircleCI MCP Server: Unauthenticated command injection in run_evaluation_tests leads to RCE in the CircleCI runner"
+    files:
+      - "src/lib/auth/extractToken.ts"
+      - "src/tools/runEvaluationTests/handler.ts"
+      - "src/tools/runEvaluationTests/inputSchema.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-wfmg-598x-58c5
+    repo: oaslananka/kicad-mcp-pro
+    commit: 227cdb736d3c1272b61599379d4378bcfc0eea62
+    language: python
+    rule: MCPG001
+    summary: "KiCad MCP Pro: Variant export tools write outside KICAD_MCP_WORKSPACE_ROOT via unvalidated variant and output_name arguments"
+    files:
+      - "src/kicad_mcp/tools/variants.py"
+    status: detected
+    match:
+      file: "src/kicad_mcp/tools/variants.py"
+      tool: "variant_export_manufacturing_package"
+  - advisory: GHSA-r32g-3hfv-h4jj
+    repo: pinepaper/mcp-server
+    commit: 7d5408c789d198eacc5594098e5d60b920b2fc67
+    language: typescript
+    rule: MCPG009
+    summary: "PinePaper MCP: Server-side request forgery in URL fetching"
+    files:
+      - "src/tools/handlers.ts"
+      - "src/tools/handlers/brand-intake.ts"
+      - "src/utils/asset-paths.ts"
+      - "src/utils/safe-fetch.ts"
+    status: missed
+    why: "the fetch calls sit in a 3,000-line dispatcher; likely silenced by MCPG009 treating guard evidence anywhere in a handler as protecting all of it"
+  - advisory: GHSA-c4hm-4h84-2cf3
+    repo: ruvnet/ruflo
+    commit: 4e18ad84c6c61be7ef43f62e371f8303a0f7517d
+    language: typescript
+    rule: MCPG004
+    summary: "ruflo MCP bridge allows unauthenticated remote code execution in default Docker Compose deployments"
+    files:
+      - "ruflo/src/mcp-bridge/index.js"
+      - "ruflo/src/mcp-bridge/test-runtime-security.mjs"
+      - "ruflo/src/mcp-bridge/test-security-lock.js"
+      - "ruflo/src/ruvocal/mcp-bridge/index.js"
+      - "v3/@claude-flow/plugin-agent-federation/src/bin.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-w42c-h7hr-f67p
+    repo: zzet/gortex
+    commit: 54a28eb9960c030e053f7cf0adcbb975e758a910
+    language: go
+    rule: MCPG001
+    summary: "Gortex: Arbitrary file write / repo-confinement escape in `write_file` / `edit_file` / `move_inline` MCP tools → code execution"
+    files:
+      - "internal/mcp/tools_fileops.go"
+      - "internal/mcp/tools_generate_skill.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-4rj4-rcrq-gr92
+    repo: achiya-automation/safari-mcp
+    commit: 7427c85f8c2ab7b58cec4133d43cdf8566c7ce8d
+    language: typescript
+    rule: MCPG004
+    summary: "Safari MCP: JavaScript injection through single-quoted tool arguments (backslash not escaped)"
+    files:
+      - "safari.js"
+    status: missed
+    why: "sink not modelled: JavaScript assembled as a string and run through AppleScript"
+  - advisory: GHSA-gj7r-p794-hhq5
+    repo: kubeshark/kubeshark
+    commit: ed9ce1b561c11b0debf986bd40b76ece6d15c893
+    language: go
+    rule: MCPG001
+    summary: "Kubeshark: MCP `download_file` writes fetched bytes to an unvalidated destination path"
+    files:
+      - "cmd/createNoFollow_unix.go"
+      - "cmd/createNoFollow_windows.go"
+      - "cmd/mcpRunner.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-8vf2-hxg5-crqh
+    repo: kubeshark/kubeshark
+    commit: ed9ce1b561c11b0debf986bd40b76ece6d15c893
+    language: go
+    rule: MCPG012
+    summary: "Kubeshark: MCP `start_kubeshark` argument injection via `pod_regex` → image redirect → cluster takeover"
+    files:
+      - "cmd/createNoFollow_unix.go"
+      - "cmd/createNoFollow_windows.go"
+      - "cmd/mcpRunner.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-5m6c-38r8-5w76
+    repo: dagucloud/dagu
+    commit: 9b414971fbdb6f4b1e582a18530e5eb285395834
+    language: go
+    rule: MCPG001
+    summary: "Dagu MCP DAG specification read bypasses path containment and workspace isolation"
+    files:
+      - "internal/cmd/helper.go"
+      - "internal/persis/file/dag/store.go"
+    status: missed
+    why: "the file access is in another Go package, reached through interface methods"
+  - advisory: GHSA-vvr2-h2jp-838m
+    repo: vitali87/code-graph-rag
+    commit: daea785ded2d3924c8d88907dde9c32be0613c18
+    language: python
+    rule: MCPG001
+    summary: "Code Graph RAG: MCP paginated read_file path traversal / arbitrary file read"
+    files:
+      - "codebase_rag/mcp/tools.py"
+    status: missed
+    why: "tools are registered through the project's own registry, not an SDK API"
+  - advisory: GHSA-r57g-mc79-8hj2
+    repo: djust-org/djust
+    commit: ce5b5151eb10658bf304468a31e6c6d338153258
+    language: python
+    rule: MCPG001
+    summary: "djust: Arbitrary absolute-path file read in the find_handlers_for_template MCP tool"
+    files:
+      - "python/djust/mcp/server.py"
+    status: detected
+    match:
+      file: "python/djust/mcp/server.py"
+      tool: "find_handlers_for_template"
+  - advisory: GHSA-p23f-cm6q-2qp8
+    repo: siyuan-note/siyuan
+    commit: c7a3d465b26e354991e1581cf6274c8078dbe8bc
+    language: go
+    rule: MCPG001
+    summary: "SiYuan MCP asset.upload Reads Arbitrary Absolute File Paths (Workspace Boundary Bypass)"
+    files:
+      - "kernel/mcp/tools/asset.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-9gfj-28hw-jchp
+    repo: knowns-dev/knowns
+    commit: d3989829fb5095666d23d005b2f78a082832a396
+    language: go
+    rule: MCPG001
+    summary: "Knowns Unrestricted Path Traversal leading to out-of-bounds arbitrary .md file read, write, and deletion in MCP Docs + Memory Tools"
+    files:
+      - "internal/models/memory.go"
+      - "internal/safepath/path.go"
+      - "internal/server/routes/templates.go"
+      - "internal/storage/doc_store.go"
+      - "internal/storage/memory_store.go"
+      - "internal/storage/template_store.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-wv8v-v4c5-v75j
+    repo: sooperset/mcp-atlassian
+    commit: 4067d1db4097755cc6add87f95fe3f0746c98c0b
+    language: python
+    rule: MCPG001
+    summary: "MCP Atlassian: MCP HTTP Client Server-Local File Exfiltration via Unvalidated Attachment Upload Path"
+    files:
+      - "src/mcp_atlassian/confluence/attachments.py"
+      - "src/mcp_atlassian/confluence/client.py"
+      - "src/mcp_atlassian/confluence/search.py"
+      - "src/mcp_atlassian/jira/attachments.py"
+      - "src/mcp_atlassian/jira/client.py"
+      - "src/mcp_atlassian/jira/search.py"
+      - "src/mcp_atlassian/servers/confluence.py"
+      - "src/mcp_atlassian/servers/dependencies.py"
+      - "src/mcp_atlassian/servers/main.py"
+      - "src/mcp_atlassian/utils/oauth.py"
+      - "src/mcp_atlassian/utils/oauth_setup.py"
+      - "src/mcp_atlassian/utils/ssl.py"
+      - "src/mcp_atlassian/utils/ssrf_adapter.py"
+      - "src/mcp_atlassian/utils/urls.py"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-2xhg-73j7-rrgx
+    repo: contentful/contentful-mcp-server
+    commit: 6e0038494a09c435f6a0a9a76fde2dc077f18b18
+    language: typescript
+    rule: MCPG009
+    summary: "Contentful MCP Server: export_space/import_space tools pass LLM-controlled `host`/`proxy` args to CMA client, redirecting server PAT to attacker-controlled endpoint"
+    files:
+      - "packages/mcp-server/src/config/env.ts"
+      - "packages/mcp-server/src/tools/register.ts"
+      - "packages/mcp-tools/src/config/types.ts"
+      - "packages/mcp-tools/src/tools/jobs/space-to-space-migration/exportSpace.ts"
+      - "packages/mcp-tools/src/tools/jobs/space-to-space-migration/importSpace.ts"
+      - "packages/mcp-tools/src/tools/jobs/space-to-space-migration/mockClient.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-49mq-fc6q-3h46
+    repo: ooples/token-optimizer-mcp
+    commit: 4ae7c351659b3a1a7f741f6dc427577aead9fdd8
+    language: typescript
+    rule: MCPG004
+    summary: "Token Optimizer MCP: OS command injection in smart_user via username in get-user-info"
+    files:
+      - "src/server/index.ts"
+      - "src/server/web-server.ts"
+      - "src/tools/build-systems/smart-build.ts"
+      - "src/tools/build-systems/smart-docker.ts"
+      - "src/tools/build-systems/smart-install.ts"
+      - "src/tools/build-systems/smart-lint.ts"
+      - "src/tools/build-systems/smart-logs.ts"
+      - "src/tools/build-systems/smart-network.ts"
+      - "src/tools/build-systems/smart-processes.ts"
+      - "src/tools/build-systems/smart-system-metrics.ts"
+      - "src/tools/build-systems/smart-test.ts"
+      - "src/tools/build-systems/smart-typecheck.ts"
+      - "src/tools/code-analysis/smart-ast-grep.ts"
+      - "src/tools/configuration/smart-package-json.ts"
+      - "src/tools/file-operations/smart-branch.ts"
+      - "src/tools/file-operations/smart-diff.ts"
+      - "src/tools/file-operations/smart-log.ts"
+      - "src/tools/file-operations/smart-merge.ts"
+      - "src/tools/file-operations/smart-status.ts"
+      - "src/tools/output-formatting/smart-pretty.ts"
+      - "src/tools/system-operations/smart-cron.ts"
+      - "src/tools/system-operations/smart-process.ts"
+      - "src/tools/system-operations/smart-service.ts"
+      - "src/tools/system-operations/smart-user.ts"
+      - "src/utils/safe-exec.ts"
+      - "src/validation/tool-schemas.ts"
+    status: missed
+    why: "the command runs in an instance method (object.run), which is not resolved"
+  - advisory: GHSA-h9f9-h6gm-wc85
+    repo: flytohub/flyto-core
+    commit: e8c6fd9902ff93389cd2e3ecaa472b7d91aec67e
+    language: python
+    rule: MCPG004
+    summary: "flyto-core has Unauthenticated Command Execution via HTTP MCP `execute_module`"
+    files:
+      - "src/core/api/routes/mcp.py"
+      - "src/core/api/security.py"
+      - "src/core/api/server.py"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-vwxw-jrg6-9jxv
+    repo: googleapis/mcp-toolbox
+    commit: 54853e227fd7567303234d9c45cb338924d78195
+    language: go
+    rule: MCPG001
+    summary: "MCP Toolbox HTTP tool path parameters allow traversal to unintended endpoints"
+    files:
+      - "internal/tools/http/http.go"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-pqrj-4gwg-h5f7
+    repo: apache/doris-mcp-server
+    commit: a125a2f5f831595ebfb2814f9fd7519200d90829
+    language: python
+    rule: MCPG005
+    summary: "Apache Doris MCP Server is vulnerable to SQL Injection via metadata query path"
+    files:
+      - "doris_mcp_server/tools/prompts_manager.py"
+      - "doris_mcp_server/tools/resources_manager.py"
+      - "doris_mcp_server/utils/adbc_query_tools.py"
+      - "doris_mcp_server/utils/analysis_tools.py"
+      - "doris_mcp_server/utils/data_exploration_tools.py"
+      - "doris_mcp_server/utils/data_governance_tools.py"
+      - "doris_mcp_server/utils/data_quality_tools.py"
+      - "doris_mcp_server/utils/dependency_analysis_tools.py"
+      - "doris_mcp_server/utils/monitoring_tools.py"
+      - "doris_mcp_server/utils/performance_analytics_tools.py"
+      - "doris_mcp_server/utils/query_executor.py"
+      - "doris_mcp_server/utils/schema_extractor.py"
+      - "doris_mcp_server/utils/security.py"
+      - "doris_mcp_server/utils/security_analytics_tools.py"
+      - "doris_mcp_server/utils/sql_security_utils.py"
+    status: missed
+    why: "the query is built in manager classes reached through instance methods"
+  - advisory: GHSA-vcv2-r9jh-99m5
+    repo: ruvnet/agentic-flow
+    commit: 6a068546c59e4df6c38c72561c4baf27c73bf5b7
+    language: typescript
+    rule: MCPG004
+    summary: "Agentic-Flow: OS Command Injection in agentic-flow MCP server tools via unsanitized tool-parameter interpolation into execSync"
+    files:
+      - "agentic-flow/src/mcp/fastmcp/servers/claude-flow-sdk.ts"
+      - "agentic-flow/src/mcp/fastmcp/servers/http-sse.ts"
+      - "agentic-flow/src/mcp/fastmcp/servers/http-streaming-updated.ts"
+      - "agentic-flow/src/mcp/fastmcp/servers/poc-stdio.ts"
+      - "agentic-flow/src/mcp/fastmcp/servers/stdio-full.ts"
+      - "agentic-flow/src/mcp/fastmcp/tools/agent/execute.ts"
+      - "agentic-flow/src/mcp/fastmcp/tools/agent/list.ts"
+      - "agentic-flow/src/mcp/fastmcp/tools/agent/parallel.ts"
+      - "agentic-flow/src/mcp/fastmcp/tools/hooks/pretrain.ts"
+      - "agentic-flow/src/mcp/fastmcp/tools/swarm/orchestrate.ts"
+      - "agentic-flow/src/mcp/standalone-stdio.ts"
+    status: detected
+    match:
+      file: "agentic-flow/src/mcp/fastmcp/servers/claude-flow-sdk.ts"
+      tool: "memory_store"
+  - advisory: GHSA-vv7q-7jx5-f767
+    repo: PrefectHQ/fastmcp
+    commit: c861862aededc7294cea5634d77e6926444ca101
+    language: python
+    rule: MCPG009
+    summary: "FastMCP OpenAPI Provider has an SSRF & Path Traversal Vulnerability"
+    files:
+      - "src/fastmcp/utilities/openapi/director.py"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-xjgw-4wvw-rgm4
+    repo: sooperset/mcp-atlassian
+    commit: ab36f8161bba807b16964f2c6124174c9eca1acf
+    language: python
+    rule: MCPG001
+    summary: "MCP Atlassian has an arbitrary file write leading to arbitrary code execution via unconstrained download_path in confluence_download_attachment"
+    files:
+      - "src/mcp_atlassian/confluence/attachments.py"
+      - "src/mcp_atlassian/jira/attachments.py"
+      - "src/mcp_atlassian/utils/__init__.py"
+      - "src/mcp_atlassian/utils/io.py"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-rwc2-f344-q6w6
+    repo: serverless/serverless
+    commit: 79f2d160c245504208c7f53e24200f433fc3876d
+    language: typescript
+    rule: MCPG004
+    summary: "serverless MCP Server vulnerable to Command Injection in list-projects tool"
+    files:
+      - "packages/mcp/src/lib/project-finder.js"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-54j7-grvr-9xwg
+    repo: srmorete/adb-mcp
+    commit: d7e6cf007a590be44a6d812c55314d2876595644
+    language: typescript
+    rule: MCPG004
+    summary: "Command Injection in adb-mcp MCP Server"
+    files:
+      - "src/index.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-3ch2-jxxc-v4xf
+    repo: akoskm/create-mcp-server-stdio
+    commit: 32e03b895cbbcf02baa656d72e8bfdf91a2d2a24
+    language: typescript
+    rule: MCPG004
+    summary: "@akoskm/create-mcp-server-stdio is vulnerable to MCP Server Command Injection through `exec` API"
+    files:
+      - "src/index.ts"
+    status: missed
+    why: "the parameter is declared z.number(), so the SDK rejects a payload before the handler runs"
+  - advisory: GHSA-gjv4-ghm7-q58q
+    repo: Flux159/mcp-server-kubernetes
+    commit: e4a68628c53a408dc8b94de415cf935855979662
+    language: typescript
+    rule: MCPG004
+    summary: "MCP Server Kubernetes vulnerable to command injection in several tools"
+    files:
+      - "src/tools/helm-operations.ts"
+      - "src/tools/kubectl-apply.ts"
+      - "src/tools/kubectl-context.ts"
+      - "src/tools/kubectl-create.ts"
+      - "src/tools/kubectl-delete.ts"
+      - "src/tools/kubectl-describe.ts"
+      - "src/tools/kubectl-generic.ts"
+      - "src/tools/kubectl-get.ts"
+      - "src/tools/kubectl-logs.ts"
+      - "src/tools/kubectl-operations.ts"
+      - "src/tools/kubectl-patch.ts"
+      - "src/tools/kubectl-rollout.ts"
+      - "src/tools/kubectl-scale.ts"
+    status: detected
+    match:
+      file: "src/tools/helm-operations.ts"
+      tool: "CallToolRequestSchema handler (via installHelmChart) → executeHelmCommand"
+  - advisory: GHSA-5w57-2ccq-8w95
+    repo: alfonsograziano/node-code-sandbox-mcp
+    commit: af860e2258a81ba58f4bfff7ba17e641df0e1178
+    language: typescript
+    rule: MCPG004
+    summary: "Node.js Sandbox MCP Server vulnerability can lead to Sandbox Escape via Command Injection"
+    files:
+      - "src/dockerUtils.ts"
+      - "src/tools/exec.ts"
+    status: missed
+    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+  - advisory: GHSA-6f6r-m9pv-67jw
+    repo: joshuayoes/ios-simulator-mcp
+    commit: 042fdb758e0db8874ed2ca7a5ea125dfc412f4d9
+    language: typescript
+    rule: MCPG004
+    summary: "iOS Simulator MCP Command Injection allowed via exec API"
+    files:
+      - "src/index.ts"
+    status: detected
+    match:
+      file: "src/index.ts"
+      tool: "ui_tap"
+  - advisory: GHSA-frq9-3hp2-xvxg
+    repo: zcaceres/markdownify-mcp
+    commit: 949f12e633320548c565c6ec892d33695b158d64
+    language: typescript
+    rule: MCPG009
+    summary: "Markdownify MCP Server allows Server-Side Request Forgery (SSRF) via the Markdownify.get() function"
+    files:
+      - "src/server.ts"
+    status: detected
+    match:
+      file: "src/Markdownify.ts"
+      tool: "CallToolRequestSchema handler (via toMarkdown)"
+excluded:
+  - advisory: GHSA-rwrf-2pqf-9j8j
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-w794-rj3p-xv45
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-vc25-24vv-fxxm
+    reason: "same fix commit as another case"
+  - advisory: GHSA-v9m3-wfh8-5646
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-p6hp-93wp-fh6p
+    reason: "same fix commit as another case"
+  - advisory: GHSA-mrq8-fv7v-hhjg
+    reason: "same fix commit as another case"
+  - advisory: GHSA-mfv2-4wvm-9pgp
+    reason: "same fix commit as another case"
+  - advisory: GHSA-hgcf-4mq8-5266
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-h7wj-5v37-59r2
+    reason: "same fix commit as another case"
+  - advisory: GHSA-f4p7-qx46-wc5j
+    reason: "same fix commit as another case"
+  - advisory: GHSA-f26r-j276-ggg4
+    reason: "same fix commit as another case"
+  - advisory: GHSA-cc5h-2pwp-pvcc
+    reason: "same fix commit as another case"
+  - advisory: GHSA-93xw-j965-9mx3
+    reason: "same fix commit as another case"
+  - advisory: GHSA-6vmq-24h2-pj7j
+    reason: "same fix commit as another case"
+  - advisory: GHSA-6cr4-ccf3-x7h4
+    reason: "same fix commit as another case"
+  - advisory: GHSA-6529-c226-h328
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-49xv-9743-pw8w
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-2xj6-xx86-cwwc
+    reason: "same fix commit as another case"
+  - advisory: GHSA-jgh3-fggc-mcpm
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-65h7-9wrw-629c
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-qjrq-cvv4-3g9w
+    reason: "withdrawn"
+  - advisory: GHSA-w3fx-mc44-mf6j
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-hvfh-5mj3-5f3j
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-q87f-qc2r-2gw4
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-76pc-mqxp-3rq5
+    reason: "an HTTP or web API of the project, not an MCP call"
+  - advisory: GHSA-49m4-vp58-wgc9
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-8q49-2h5h-434x
+    reason: "an HTTP or web API of the project, not an MCP call"
+  - advisory: GHSA-4h8q-hh2j-755w
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-vhf8-cg2h-cg3p
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-8j86-h8gg-797p
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-pr64-jmmf-jp54
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-3pvh-63gf-j9mw
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-489g-7rxv-6c8q
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-52vm-mxx8-f227
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-qh2f-99mv-mrcf
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-6gr2-qh89-hxwm
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-q2xp-j85q-883h
+    reason: "withdrawn"
+  - advisory: GHSA-c693-x898-5g4h
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-mrvx-jmjw-vggc
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-9c83-rr99-vfwj
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-r2xf-7jw5-pjg6
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-6mx4-4h42-r8vh
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-4p62-hqp5-g644
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-5xx3-j724-wmx5
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-9cr9-25q5-8prj
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-fhh6-4qxv-rpqj
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-xpww-f6pm-cfhq
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-94gr-w3q5-rfqr
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-r48c-v28r-pf6v
+    reason: "an HTTP or web API of the project, not an MCP call"
+  - advisory: GHSA-95c3-6vvw-4mrq
+    reason: "an HTTP or web API of the project, not an MCP call"
+  - advisory: GHSA-3r68-x3xc-rxpg
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-v4p8-mg3p-g94g
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-p3h2-2j4p-p83g
+    reason: "an HTTP or web API of the project, not an MCP call"
+  - advisory: GHSA-qhfq-gvvc-5q6q
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-c9gw-hvqq-f33r
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-cw73-5f7h-m4gv
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-xrxf-jgv3-qmrm
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-4xqg-gf5c-ghwq
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-c4hg-6933-x62x
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-9gm9-c8mq-vq7m
+    reason: "a command-line entry point, not an MCP call"
+  - advisory: GHSA-m8x7-r2rg-vh5g
+    reason: "a command-line entry point, not an MCP call"
+  - advisory: GHSA-hhfx-wfvq-7g9c
+    reason: "the fix changes no Python, TypeScript, JavaScript or Go source"
+  - advisory: GHSA-7r34-79r5-rcc9
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-r55h-3rwj-hcmg
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-jjgj-cpp9-cvpv
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-6fgp-m6q4-j3q5
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-mwr6-3gp8-9jmj
+    reason: "a code generator: the flaw is in the generated source"
+  - advisory: GHSA-78h3-63c4-5fqc
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-8fxj-2g9q-8fjw
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-27m7-ffhq-jqrm
+    reason: "a command-line entry point, not an MCP call"
+  - advisory: GHSA-rj5c-58rq-j5g5
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-5q2p-3jg8-2m98
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-g5cg-6c7v-mmpw
+    reason: "input arrives in HTTP headers or server configuration, not in an MCP call"
+  - advisory: GHSA-6933-jpx5-q87q
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
+  - advisory: GHSA-6jx8-rcjx-vmwf
+    reason: "the advisory links no fix commit or merged pull request"
+  - advisory: GHSA-6xpm-ggf7-wc3p
+    reason: "an MCP client or the configuration that launches servers, not a server handler"
