@@ -182,6 +182,7 @@ type File struct {
 	skeleton     string
 	skeletonDone bool
 	stmtCache    map[[2]int][]Stmt
+	aliases      *aliasTable
 }
 
 // NewFile builds a File, normalizing CRLF line endings.
@@ -323,6 +324,9 @@ func (f *File) ToolStatements(t Tool) []Stmt {
 		return st
 	}
 	st := f.StatementsIn(t.BodyFrom, t.BodyTo)
+	for i := range st {
+		st[i].Text = f.canonicalize(st[i].Text)
+	}
 	if f.stmtCache == nil {
 		f.stmtCache = map[[2]int][]Stmt{}
 	}
