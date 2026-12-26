@@ -37,6 +37,8 @@ const usage = `mcp-guard: security scanner for MCP (Model Context Protocol) serv
 
 Usage:
   mcp-guard scan [path] [flags]   Scan a directory or file (default: current directory)
+  mcp-guard scan <package>        Scan before installing: npm:name[@version],
+                                  pypi:name[==version] or github:owner/repo[@ref]
   mcp-guard tools [path] [flags]  Show the MCP tools and client configs that were extracted
   mcp-guard lock [path] [flags]   Record the tool definitions and server commands (for scan --lock)
   mcp-guard rules [list]          List available rules
@@ -179,12 +181,22 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 }
 
 func scan(root string, sf scanFlags, stdout, stderr io.Writer) (int, error) {
+	target, err := resolveTarget(root, stderr)
+	if err != nil {
+		return 0, err
+	}
+	defer target.cleanup()
+	if target.remote && sf.changedSince != "" {
+		return 0, errors.New("--changed-since needs a local git work tree")
+	}
+	root = target.root
 	info, err := os.Stat(root)
 	if err != nil {
 		return 0, err
 	}
 	cfgPath := sf.configPath
-	if cfgPath == "" {
+	// A downloaded package never configures its own scan.
+	if cfgPath == "" && !target.remote {
 		dir := root
 		if !info.IsDir() {
 			dir = filepath.Dir(root)
@@ -285,6 +297,9 @@ func scan(root string, sf scanFlags, stdout, stderr io.Writer) (int, error) {
 		PathRules:           pathRules,
 		RequireIgnoreReason: sf.requireReason || cfg.RequireIgnoreReason,
 		WarnUnusedIgnores:   sf.warnUnused || cfg.WarnUnusedIgnores,
+		Published:           target.published,
+		NoSuppressions:      target.remote,
+		DisplayRoot:         target.label,
 	})
 	if err != nil {
 		return 0, err

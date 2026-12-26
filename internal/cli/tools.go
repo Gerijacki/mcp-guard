@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/scanner"
@@ -40,11 +39,14 @@ func runTools(args []string, stdout, stderr io.Writer) int {
 	if len(pos) == 1 {
 		root = pos[0]
 	}
-	if _, err := os.Stat(root); err != nil {
+	target, err := resolveTarget(root, stderr)
+	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return ExitError
 	}
-	res, err := scanner.Scan(scanner.Options{Root: root, Ignore: ignore, IncludeTests: includeTests, Inventory: true})
+	defer target.cleanup()
+	res, err := scanner.Scan(scanner.Options{Root: target.root, Ignore: ignore, IncludeTests: includeTests, Inventory: true,
+		Published: target.published, DisplayRoot: target.label})
 	if err != nil {
 		fmt.Fprintln(stderr, "error:", err)
 		return ExitError

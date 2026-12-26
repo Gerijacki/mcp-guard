@@ -71,6 +71,8 @@ var wantCounts = map[string]int{
 	"MCPG004/vulnerable/lowlevel_v2.ts":             1,
 	"MCPG004/vulnerable/agent_sdk.ts":               1,
 	"MCPG004/vulnerable/destructure_default.ts":     1,
+	"MCPG004/vulnerable/compiled_commonjs.js":       1,
+	"MCPG009/vulnerable/compiled_commonjs.js":       1,
 	"MCPG001/vulnerable/register.ts":                1,
 	"MCPG017/vulnerable/dup.py":                     1,
 	"MCPG017/vulnerable/dup.ts":                     1,

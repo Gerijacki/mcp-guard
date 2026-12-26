@@ -25,6 +25,7 @@ go test ./internal/report ./internal/extract -update   # refresh golden files af
 
 `cli` → `config` → `scanner.Scan` (phase 1: `source.NewFile` → `extract.Extract` fills `File.Tools` / `File.Funcs` / `File.Servers`; phase 2: each `rules.Rule.Check` + inline suppression; phase 3: helpers defined in other files) → post-processing → baseline filter → `report.Write`.
 
+- `internal/fetch`: `npm:`/`pypi:`/`github:` targets (download, digest check, safe unpack). Everything in it is hostile input; tests use `httptest`, never the network.
 - `internal/source`: `File`, `Tool`, `Language` and the tiny lexer (`MatchClose`, `SplitArgs`, `ParseStringLiteral`, `StatementsIn`, `ContainsIdent`). No dependencies on other internal packages.
 - `internal/extract`: one file per language (`python.go`, `typescript.go`, `golang.go`) plus `config.go`. Tool bodies are byte ranges (`BodyFrom`/`BodyTo`), always set via `File.SetBody`.
 - `internal/rules`: `mcpgNNN_*.go` built-ins, `taint.go` (`walkTaint`: in-order statements, assignment propagation, sanitizer kills), `helpers.go` (helper summaries, same-file and cross-file), `extend.go` (`extend:` config), `custom.go` (YAML rules).

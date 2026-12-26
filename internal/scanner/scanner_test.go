@@ -3,6 +3,7 @@ package scanner
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,5 +158,55 @@ func TestScanFileTimeout(t *testing.T) {
 	}
 	if len(res.Warnings) != 1 || res.FilesScanned != 0 {
 		t.Errorf("warnings = %v, files = %d", res.Warnings, res.FilesScanned)
+	}
+}
+
+func TestScanPublishedPackage(t *testing.T) {
+	dir := t.TempDir()
+	server := `const server = new McpServer({ name: "x", version: "1" });
+server.tool("run", { cmd: z.string() }, async ({ cmd }) => {
+  // mcp-guard:ignore
+  execSync("ls " + cmd);
+});
+`
+	write := func(rel, content string) {
+		t.Helper()
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("dist/index.js", `const { execSync } = require("child_process");`+"\n"+server)
+	write("build/min.js", strings.Repeat("var a=1;", 1000))
+	write("dist/bundle.js", strings.Repeat("var a = 1;\n", 200))
+
+	res, err := Scan(Options{Root: dir, Rules: rules.Builtin()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesScanned != 0 {
+		t.Fatalf("a source tree must skip dist/ and build/, scanned %d files", res.FilesScanned)
+	}
+	res, err = Scan(Options{Root: dir, Rules: rules.Builtin(), Published: true, NoSuppressions: true, MinSeverity: finding.Low,
+		DisplayRoot: "npm/x@1.0.0", MaxFileSize: 2000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Findings) != 1 || res.Findings[0].File != "npm/x@1.0.0/dist/index.js" {
+		t.Fatalf("findings = %+v, want one in npm/x@1.0.0/dist/index.js despite the ignore comment", res.Findings)
+	}
+	warnings := strings.Join(res.Warnings, "\n")
+	if !strings.Contains(warnings, "larger than 2000 bytes") {
+		t.Errorf("warnings = %q, want the skipped files", warnings)
+	}
+	res, err = Scan(Options{Root: dir, Rules: rules.Builtin(), Published: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, "\n"), "minified") {
+		t.Errorf("warnings = %q, want the minified file", res.Warnings)
 	}
 }

@@ -67,6 +67,21 @@ Found 11 issues: 3 critical, 4 high, 4 medium
 
 Try it on the deliberately vulnerable server in [`examples/vulnerable-server`](examples/vulnerable-server), which triggers every rule.
 
+## Scan a server before you install it
+
+Point mcp-guard at a published package instead of a directory. It downloads the release, checks it against the digest the registry publishes, unpacks it and scans it. **Nothing is installed or executed.**
+
+```sh
+mcp-guard scan npm:ios-simulator-mcp@1.3.2     # a known command injection (GHSA-6f6r-m9pv-67jw)
+mcp-guard scan pypi:some-mcp-server            # latest version
+mcp-guard scan github:owner/repo@v1.2.0        # a branch, tag or commit; default: HEAD
+mcp-guard tools npm:some-mcp-server            # which tools would you be giving your agent?
+```
+
+A downloaded package gets no say in its own scan: its `.mcp-guard.yaml` and `mcp-guard:ignore` comments have no effect (`--config` still works). For npm and PyPI, `dist/` and `build/` are scanned too, because that is the code that runs.
+
+A clean result is not proof that a package is safe: detection is heuristic (see [recall](#how-it-works)), dependencies are not analyzed, and minified or oversized files are reported as warnings because little can be found in them. `github:` downloads have no registry digest to verify.
+
 ## Install
 
 | Method | Command |
@@ -122,6 +137,7 @@ Helper functions are followed too: when a tool passes a model-controlled value t
 
 ```sh
 mcp-guard scan                               # current directory
+mcp-guard scan npm:some-mcp-server           # a published package (also pypi: and github:)
 mcp-guard scan path/to/server                # a directory or a single file
 mcp-guard scan . --fail-on critical          # only fail on critical findings
 mcp-guard scan . --format sarif -o mcp-guard.sarif

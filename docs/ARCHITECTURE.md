@@ -27,6 +27,7 @@ The three phases make the result independent of scheduling: every decision that 
 | `internal/config` | `.mcp-guard.yaml` loading (unknown keys rejected), discovery up to the git root, path overrides, rule extensions. |
 | `internal/baseline` | Baseline files: accepted findings by fingerprint. |
 | `internal/lock` | Lock files: hashes of tool definitions and server launch commands (MCPG016). |
+| `internal/fetch` | `npm:`, `pypi:` and `github:` targets: resolve, download, verify the registry digest and unpack into a temporary directory. Archives are hostile input: size and file-count limits, no links, no path outside the destination. |
 | `internal/source` | `File` (content, lines, tools, servers), `Tool`, `Language`, and a **small language-aware lexer**: skipping strings/comments, bracket matching, splitting call arguments, parsing string literals (escapes, concatenation, Python prefixes), grouping lines into statements. |
 | `internal/extract` | Finds MCP tools, resources and prompts per language and SDK, the functions defined in each file (helpers), and servers in MCP client configs (JSON/JSONC, YAML, TOML). |
 | `internal/rules` | `Rule` interface, the built-in rules (`mcpgNNN_*.go`), the taint-lite engine (`taint.go`), helper summaries (`helpers.go`), `extend:` support, YAML custom rules. |
@@ -92,6 +93,10 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 - **Static descriptions only:** a description built at runtime (f-strings, constants from another module) is invisible to MCPG007 and MCPG016.
 
 The planned upgrade path is a proper AST (tree-sitter via a pure-Go runtime, or per-language parsers) behind the same `extract` → `Tool` interface, so rules would not need to change.
+
+## Published packages
+
+`scan npm:…` and `pypi:…` differ from a directory scan (`scanner.Options`): `Published` includes `dist/` and `build/` and warns about minified or oversized files; `NoSuppressions` ignores inline suppressions; `DisplayRoot` replaces the temporary directory with `npm/<name>@<version>`, which keeps paths, fingerprints and baselines stable. The CLI does not discover a config file inside downloaded content. Compiled TypeScript is handled by rewriting CommonJS call forms (`(0, child_process_1.exec)(x)`) before rules see them (`internal/source/imports.go`).
 
 ## Adding a built-in rule
 
