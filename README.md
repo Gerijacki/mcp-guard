@@ -109,10 +109,12 @@ Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](do
 
 | Language | Recognized |
 |---|---|
-| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()`, low-level `@server.call_tool()` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()` |
-| TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)`, `{ name, description, inputSchema }` definitions; `fastmcp`: `server.addTool({ ... })` |
+| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()`, low-level `@server.call_tool()`, SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()` |
+| TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)` and SDK v2 `setRequestHandler("tools/call")`, `{ name, description, inputSchema }` definitions; Claude Agent SDK `tool()`; `fastmcp`: `server.addTool({ ... })` |
 | Go | [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) (`mcp.NewTool`, `s.AddTool`, `AddPrompt`, `AddResource`) and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) (`mcp.AddTool`, `&mcp.Tool{}`) |
 | Client configs | Claude Desktop, Claude Code (`.mcp.json`), VS Code, Cursor, Windsurf, Cline, Zed: any JSON/JSONC with an `mcpServers`/`servers` map; Codex `config.toml` (`[mcp_servers.*]`); Continue-style YAML |
+
+Sinks are recognized through import aliases (`from subprocess import run`, `import { exec as run }`, `promisify(exec)`).
 
 Helper functions are followed too: when a tool passes a model-controlled value to a function, even one defined in another file, the rules analyze that function with the value tainted and report at the real sink.
 

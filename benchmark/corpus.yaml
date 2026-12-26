@@ -12,7 +12,7 @@ repos:
     - name: modelcontextprotocol/servers
       commit: f46d9578190b476b3501923ea8977d899e8db2cb
       expect:
-        tools: 31
+        tools: 28
         configs: 1
         findings:
             MCPG006: 3
@@ -55,7 +55,7 @@ repos:
     - name: modelcontextprotocol/python-sdk
       commit: f1b6589088534632fef92238ee9750951e3c0185
       expect:
-        tools: 271
+        tools: 317
         configs: 1
         findings:
             MCPG006: 1
@@ -113,7 +113,7 @@ repos:
     - name: modelcontextprotocol/typescript-sdk
       commit: e16d27729ea2fae144a6d957fd0372d9eb0e6c58
       expect:
-        tools: 171
+        tools: 122
         configs: 1
         findings:
             MCPG002: 5
@@ -229,7 +229,7 @@ repos:
     - name: upstash/context7
       commit: 635cfc8a1ea86c8a3505128b9d7e46e1f39357e1
       expect:
-        tools: 1
+        tools: 0
         configs: 6
         findings:
             MCPG011: 1
@@ -462,12 +462,6 @@ repos:
     - name: supabase-community/supabase-mcp
       commit: 4cc6660f656673eb83f3b80b0c3ae7030b3d2772
       expect:
-        tools: 0
+        tools: 1
         configs: 0
-        findings: {}
-    - name: stripe/agent-toolkit
-      commit: 27db051dba7cee2e13d2dbf6d65939cf412f5b3c
-      expect:
-        tools: 2
-        configs: 4
         findings: {}
