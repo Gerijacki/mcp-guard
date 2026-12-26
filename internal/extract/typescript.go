@@ -14,8 +14,12 @@ var (
 	// fastmcp (punkpeye): server.addTool({ name, description, parameters, execute })
 	tsAddToolRe = regexp.MustCompile(`\.\s*addTool\s*\(\s*\{`)
 	tsExecuteRe = regexp.MustCompile(`\bexecute\s*(?::|\()`)
-	// server.setRequestHandler(CallToolRequestSchema, async (request) => {...})
-	tsCallHandlerRe = regexp.MustCompile(`setRequestHandler\s*\(\s*CallToolRequestSchema\s*,`)
+	// server.setRequestHandler(CallToolRequestSchema, async (request) => {...}), and the
+	// method-string form of SDK v2: setRequestHandler("tools/call", ...)
+	tsCallHandlerRe = regexp.MustCompile(`setRequestHandler\s*\(\s*(?:CallToolRequestSchema|["'](tools/call|resources/read|prompts/get)["'])\s*,`)
+	// import { tool } from "@anthropic-ai/claude-agent-sdk"
+	tsAgentSDKRe  = regexp.MustCompile(`import\s*\{([^}]*)\}\s*from\s*["']@anthropic-ai/claude-agent-sdk["']`)
+	tsAgentToolRe = regexp.MustCompile(`(?:^|,)\s*tool(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*(?:,|$)`)
 	// { name: "x", description: "...", inputSchema: {...} } objects (list_tools style)
 	tsNameKeyRe  = regexp.MustCompile(`\bname\s*:\s*`)
 	tsDescribeRe = regexp.MustCompile(`\.describe\s*\(`)
@@ -26,13 +30,21 @@ func extractTypeScript(f *source.File) []source.Tool {
 	s := f.Code()
 	var tools []source.Tool
 
-	for _, m := range tsToolRe.FindAllStringSubmatchIndex(f.Skeleton(), -1) {
+	registrations := tsToolRe.FindAllStringSubmatchIndex(f.Skeleton(), -1)
+	registrations = append(registrations, tsAgentToolCalls(f)...)
+	for _, m := range registrations {
 		kind := ""
 		switch s[m[2]:m[3]] {
 		case "resource", "registerResource":
 			kind = "resource"
 		case "prompt", "registerPrompt":
 			kind = "prompt"
+		}
+		receiver := ""
+		if s[m[0]] == '.' { // server.tool(...)
+			receiver = tsReceiver(s, m[0])
+		} else { // a bare tool(...): the match may include the preceding byte
+			m[0] = m[2]
 		}
 		m = []int{m[0], m[1]}
 		open := m[1] - 1
@@ -48,7 +60,7 @@ func extractTypeScript(f *source.File) []source.Tool {
 		if !ok {
 			continue
 		}
-		t := source.Tool{Name: name, Line: f.LineAt(m[0]), Kind: kind, Receiver: tsReceiver(s, m[0])}
+		t := source.Tool{Name: name, Line: f.LineAt(m[0]), Kind: kind, Receiver: receiver}
 		last := args[len(args)-1]
 		mid := s[args[0].End:last.Start]
 		midStart := args[0].End
@@ -115,7 +127,11 @@ func extractTypeScript(f *source.File) []source.Tool {
 		tools = append(tools, t)
 	}
 
-	for _, m := range tsCallHandlerRe.FindAllStringIndex(f.Skeleton(), -1) {
+	skeleton := f.Skeleton()
+	for _, m := range tsCallHandlerRe.FindAllStringSubmatchIndex(s, -1) {
+		if skeleton[m[0]] != s[m[0]] {
+			continue // inside a string literal
+		}
 		open := m[0] + strings.IndexByte(s[m[0]:m[1]], '(')
 		close := source.MatchClose(s, open, source.TypeScript)
 		if close < 0 {
@@ -128,8 +144,20 @@ func extractTypeScript(f *source.File) []source.Tool {
 		if params, from, to, ok := tsHandler(f, args[1].Start, args[1].End); ok {
 			t := source.Tool{
 				Name: "CallToolRequestSchema handler", Line: f.LineAt(m[0]), Dispatcher: true,
-				Params: params, Annotations: map[string]string{},
+				Annotations: map[string]string{},
 			}
+			if m[2] >= 0 {
+				method := s[m[2]:m[3]]
+				t.Name = method + " handler"
+				switch method {
+				case "resources/read":
+					t.Kind = "resource"
+				case "prompts/get":
+					t.Kind = "prompt"
+				}
+			}
+			// Only the request carries model input; the second argument is the SDK context.
+			t.Params = params[:min(len(params), 1)]
 			f.SetBody(&t, from, to)
 			tools = append(tools, t)
 		}
@@ -147,6 +175,9 @@ func extractTypeScript(f *source.File) []source.Tool {
 			end = names[i+1][0]
 		}
 		end = min(end, m[1]+4000)
+		// Stay inside the object that holds the name: new McpServer({ name, version }) must
+		// not borrow the inputSchema of the registration that follows it.
+		end = enclosingEnd(skeleton, m[1], end)
 		seg := s[m[1]:end]
 		if !strings.Contains(seg, "inputSchema") && !strings.Contains(seg, "input_schema") {
 			continue
@@ -160,6 +191,42 @@ func extractTypeScript(f *source.File) []source.Tool {
 		tools = append(tools, t)
 	}
 	return tools
+}
+
+// tsAgentToolCalls finds calls to the Claude Agent SDK's tool(name, description, schema,
+// handler), under whatever name the file imports it. The indices have the shape of tsToolRe's.
+func tsAgentToolCalls(f *source.File) [][]int {
+	imp := tsAgentSDKRe.FindStringSubmatch(f.Code())
+	if imp == nil {
+		return nil
+	}
+	spec := tsAgentToolRe.FindStringSubmatch(strings.TrimSpace(imp[1]))
+	if spec == nil {
+		return nil
+	}
+	name := "tool"
+	if spec[1] != "" {
+		name = spec[1]
+	}
+	re := cachedRegexp(`(?:^|[^.\w$])(` + regexp.QuoteMeta(name) + `)\s*\(`)
+	return re.FindAllStringSubmatchIndex(f.Skeleton(), -1)
+}
+
+// enclosingEnd returns the offset of the "}" that closes the object around from, or end.
+func enclosingEnd(skeleton string, from, end int) int {
+	depth := 0
+	for i := from; i < end; i++ {
+		switch skeleton[i] {
+		case '{':
+			depth++
+		case '}':
+			if depth == 0 {
+				return i
+			}
+			depth--
+		}
+	}
+	return end
 }
 
 var tsFixedRe = regexp.MustCompile(`([A-Za-z_$][\w$]*)\s*:\s*z\s*\.\s*(?:coerce\s*\.\s*)?(?:number|boolean|bigint|enum|nativeEnum|literal|int)\b`)

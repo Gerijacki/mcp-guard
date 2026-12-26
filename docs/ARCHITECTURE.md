@@ -57,8 +57,8 @@ type Tool struct {
 
 | SDK / framework | Recognized patterns |
 |---|---|
-| Python SDK / FastMCP | `@x.tool(...)` (and bare `@tool`) decorators, `@x.resource(...)`, `@x.prompt()`, `x.add_tool(fn, ...)`, `Tool.from_function(fn)`, low-level `@server.call_tool()` (dispatcher) and `types.Tool(name=..., description=...)` |
-| TypeScript SDK | `server.tool(name, [desc], [schema], handler)`, `server.registerTool(name, config, handler)`, the `resource`/`prompt` variants, `setRequestHandler(CallToolRequestSchema, ...)`, `{ name, description, inputSchema }` objects, fastmcp's `addTool({ ..., execute })` |
+| Python SDK / FastMCP | `@x.tool(...)` (and bare `@tool`) decorators, `@x.resource(...)`, `@x.prompt()`, `x.add_tool(fn, ...)`, `Tool.from_function(fn)`, low-level `@server.call_tool()` and `Server(on_call_tool=..., on_read_resource=..., on_get_prompt=...)` (dispatchers), and `types.Tool(name=..., description=...)` |
+| TypeScript SDK | `server.tool(name, [desc], [schema], handler)`, `server.registerTool(name, config, handler)`, the `resource`/`prompt` variants, `setRequestHandler(CallToolRequestSchema | "tools/call" | "resources/read" | "prompts/get", ...)`, the Claude Agent SDK's `tool(name, desc, schema, handler)`, `{ name, description, inputSchema }` objects, fastmcp's `addTool({ ..., execute })` |
 | mark3labs/mcp-go | `mcp.NewTool(...)` with `WithDescription`/`WithString`/`With*HintAnnotation`, `s.AddTool(tool, handler)`, `AddPrompt`, `AddResource` with inline or named handlers |
 | Official Go SDK | `mcp.AddTool(server, &mcp.Tool{Name, Description}, handler)` |
 
@@ -72,6 +72,8 @@ Rules that need dataflow (MCPG001, 004, 005, 009, 010, 012 and custom `requires-
 2. Statements of the handler body are visited **in order**. Each rule inspects a statement with the current taint set (sink matching).
 3. Assignments (`x = ...`, `const {a, b} = ...`, `a, err := ...`, `for x in ...`, `with f() as x`, `d["k"] = ...`, `self.x = ...`, `xs.append(...)`) whose right-hand side mentions a tainted identifier taint the left-hand side, unless the right-hand side calls a rule-specific **sanitizer**, in which case the target becomes clean. A clean overwrite at the top level of the handler (`cmd = "ls"`) also clears the taint; inside a branch it does not, because it may not run.
 
+Before rules read them, statements are rewritten so that imported aliases use their canonical spelling (`from subprocess import run` → `subprocess.run`, `import { exec as run }` → `exec`), in `internal/source/imports.go`. A name that a function or parameter of the file redefines is left alone.
+
 Identifier matching ignores attribute access, so `os.path` does not match a parameter called `path`.
 
 Guard evidence (a path check, an allowlist, `shlex.quote`) is searched in the handler's *code*: comments and a leading docstring are removed first, so prose such as "validates the path" cannot silence a finding.
@@ -82,7 +84,7 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 
 ### Known limitations (by design, for now)
 
-- **Name-based resolution:** helpers are matched by name, not by import graph or types. Ambiguous names are skipped, which favors precision over recall. Methods called through other receivers, aliases (`from x import f as g`) and dynamic dispatch are not followed.
+- **Name-based resolution:** helpers are matched by name, not by import graph or types. Ambiguous names are skipped, which favors precision over recall. Methods called through other receivers, aliases of local helpers (`from x import f as g`) and dynamic dispatch are not followed. Sink aliases are only resolved for the standard modules listed in `imports.go`.
 - **Flow-insensitive to branches:** a check in one `if` branch counts for the whole handler (favoring fewer false positives).
 - **Heuristic parsing:** unusual formatting (e.g. a return type containing `{` before a TS arrow body) can make extraction miss a tool.
 - **No cross-file config for MCPG008:** auth configured in another module is not seen.
