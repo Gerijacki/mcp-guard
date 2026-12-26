@@ -19,6 +19,9 @@ var (
 	pyToolCtorRe  = regexp.MustCompile(`\b(?:types\.)?Tool\s*\(`)
 	pyFieldDescRe = regexp.MustCompile(`\bdescription\s*=\s*`)
 	// SDK v2 low-level server: Server("x", on_call_tool=handler)
+	// Registration by call: mcp.tool()(fn), mcp.tool(name="x")(fn)
+	pyCallRegRe   = regexp.MustCompile(`([A-Za-z_][\w.]*)\.(tool|resource|prompt)\s*\(`)
+	pyAppliedRe   = regexp.MustCompile(`^\s*\(\s*(?:self\.)?([A-Za-z_]\w*)\s*\)`)
 	pyOnHandlerRe = regexp.MustCompile(`\bon_(call_tool|read_resource|get_prompt)\s*=\s*(?:self\.)?([A-Za-z_]\w*)`)
 )
 
@@ -134,6 +137,46 @@ func extractPython(f *source.File) []source.Tool {
 			t.Description, t.DescriptionLine = v, f.LineAt(open+1+off)
 		}
 		t.DescriptionDynamic = t.Description == "" && hasKey(argText, "description")
+		if !hasTool(tools, t.Name) {
+			tools = append(tools, t)
+		}
+	}
+
+	for _, m := range pyCallRegRe.FindAllStringSubmatchIndex(k, -1) {
+		open := m[1] - 1
+		close := source.MatchClose(s, open, source.Python)
+		if close < 0 {
+			continue
+		}
+		applied := pyAppliedRe.FindStringSubmatch(s[close+1 : min(len(s), close+200)])
+		if applied == nil {
+			continue
+		}
+		defRe := cachedRegexp(`(?m)^([ \t]*)(?:async[ \t]+)?def[ \t]+(` + regexp.QuoteMeta(applied[1]) + `)[ \t]*\(`)
+		loc := defRe.FindStringSubmatchIndex(s)
+		if loc == nil {
+			continue
+		}
+		fn, ok := pyFunction(f, loc)
+		if !ok {
+			continue
+		}
+		argText := s[open+1 : close]
+		t := source.Tool{
+			Name: fn.name, Description: fn.doc, DescriptionLine: fn.docLine,
+			Params: fn.params, FixedParams: fn.fixed, ParamDescriptions: fn.paramDescs, Annotations: parseHints(argText),
+			Line: f.LineAt(m[0]), Receiver: s[m[2]:m[3]],
+		}
+		if kind := s[m[4]:m[5]]; kind != "tool" {
+			t.Kind = kind
+		}
+		f.SetBody(&t, fn.bodyFrom, fn.bodyTo)
+		if v, _, ok := keyString(argText, "name", source.Python); ok {
+			t.Name = v
+		}
+		if v, off, ok := keyString(argText, "description", source.Python); ok {
+			t.Description, t.DescriptionLine = v, f.LineAt(open+1+off)
+		}
 		if !hasTool(tools, t.Name) {
 			tools = append(tools, t)
 		}

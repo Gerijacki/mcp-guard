@@ -36,7 +36,11 @@ func buildIndex(files []*source.File) *index {
 			if handlers[[2]int{fn.BodyFrom, fn.BodyTo}] {
 				continue // an MCP handler is analyzed as a tool already
 			}
-			k := key(f.Language, fn.Name)
+			name := fn.Name
+			if fn.Owner != "" {
+				name = fn.Owner + "." + name
+			}
+			k := key(f.Language, name)
 			ix.byName[k] = append(ix.byName[k], entry{f, fn})
 		}
 	}

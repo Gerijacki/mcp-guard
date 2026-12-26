@@ -67,9 +67,66 @@ func skipComment(s string, i int, lang Language) (int, bool) {
 	return i, false
 }
 
-// skipString returns the offset just past the string literal whose opening quote is at i.
+// isLiteral reports whether a string or regular expression literal starts at i: text in
+// which quotes and brackets do not count.
+func isLiteral(s string, i int, lang Language) bool {
+	return isQuote(s[i], lang) || (lang == TypeScript && s[i] == '/' && regexEnd(s, i) > 0)
+}
+
+// regexEnd returns the offset just past the JavaScript regular expression literal that
+// starts at i, or -1 when the "/" there is a division, a comment or a JSX tag.
+func regexEnd(s string, i int) int {
+	if i+1 >= len(s) || s[i+1] == '/' || s[i+1] == '*' || s[i+1] == '>' || !regexAllowed(s, i) {
+		return -1
+	}
+	class := false
+	for j := i + 1; j < len(s) && s[j] != '\n'; j++ {
+		switch s[j] {
+		case '\\':
+			j++
+		case '[':
+			class = true
+		case ']':
+			class = false
+		case '/':
+			if !class {
+				return j + 1
+			}
+		}
+	}
+	return -1
+}
+
+// regexAllowed reports whether an expression may start at i, judging by what precedes it.
+func regexAllowed(s string, i int) bool {
+	j := i - 1
+	for j >= 0 && isSpace(s[j]) {
+		j--
+	}
+	if j < 0 || strings.IndexByte("(,=:[!&|?{;+-*%~^", s[j]) >= 0 {
+		return true
+	}
+	if s[j] == '>' {
+		return j > 0 && s[j-1] == '=' // an arrow body; "a > /x/" is not written
+	}
+	end := j + 1
+	for j >= 0 && isIdentChar(s[j]) {
+		j--
+	}
+	switch s[j+1 : end] {
+	case "return", "typeof", "case", "yield", "await", "in", "of", "new", "delete", "void", "throw", "else":
+		return j < 0 || s[j] != '.'
+	}
+	return false
+}
+
+// skipString returns the offset just past the string or regular expression literal that
+// starts at i.
 func skipString(s string, i int, lang Language) int {
 	q := s[i]
+	if q == '/' {
+		return regexEnd(s, i)
+	}
 	if lang == Python && i+2 < len(s) && s[i+1] == q && s[i+2] == q {
 		triple := s[i : i+3]
 		for j := i + 3; j < len(s); j++ {
@@ -114,7 +171,7 @@ func MatchClose(s string, open int, lang Language) int {
 			i = end
 			continue
 		}
-		if isQuote(c, lang) {
+		if isLiteral(s, i, lang) {
 			i = skipString(s, i, lang)
 			continue
 		}
@@ -148,7 +205,7 @@ func SplitArgs(s string, start, end int, lang Language) []Segment {
 			i = e
 			continue
 		}
-		if isQuote(c, lang) {
+		if isLiteral(s, i, lang) {
 			i = skipString(s, i, lang)
 			continue
 		}
@@ -356,7 +413,7 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 			i = min(e, end)
 			continue
 		}
-		if isQuote(c, lang) {
+		if isLiteral(s, i, lang) {
 			if stmtStart < 0 {
 				stmtStart = i
 			}
@@ -510,7 +567,7 @@ func MaskMultilineStrings(s string, lang Language) string {
 			i = end
 			continue
 		}
-		if isQuote(s[i], lang) {
+		if isLiteral(s, i, lang) {
 			end := skipString(s, i, lang)
 			if end > i+2 && strings.Contains(s[i:end], "\n") {
 				if b == nil {
@@ -543,7 +600,7 @@ func MaskStrings(s string, lang Language) string {
 			i = end
 			continue
 		}
-		if isQuote(s[i], lang) {
+		if isLiteral(s, i, lang) {
 			end := skipString(s, i, lang)
 			if end > i+2 {
 				if b == nil {
@@ -583,7 +640,7 @@ func maskComments(s string, lang Language) string {
 			i = end
 			continue
 		}
-		if isQuote(s[i], lang) {
+		if isLiteral(s, i, lang) {
 			i = skipString(s, i, lang)
 			continue
 		}

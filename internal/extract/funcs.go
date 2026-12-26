@@ -15,7 +15,10 @@ var (
 	tsConstFuncRe = regexp.MustCompile(`(?m)(?:^|[^\w$.])(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*`)
 	// What may follow "const name =" for the value to be a function: params then "=>".
 	tsArrowHeadRe = regexp.MustCompile(`^(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[^=]{0,80})?=>`)
-	goFuncAnyRe   = regexp.MustCompile(`(?m)^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(`)
+	// Static methods, which other code calls by class name: Converter.convert(...)
+	tsStaticRe  = regexp.MustCompile(`(?m)^[ \t]+(?:(?:public|private|protected|override)\s+)*static\s+(?:async\s+)?\*?\s*([A-Za-z_$][\w$]*)\s*(?:<[^>(]*>)?\s*\(`)
+	tsClassRe   = regexp.MustCompile(`\bclass\s+([A-Za-z_$][\w$]*)`)
+	goFuncAnyRe = regexp.MustCompile(`(?m)^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(`)
 )
 
 // extractFuncs fills f.Funcs with the functions and methods defined in the file, whether or
@@ -26,6 +29,7 @@ func extractFuncs(f *source.File) {
 		pyFuncs(f)
 	case source.TypeScript:
 		tsFuncs(f)
+		tsStaticMethods(f)
 	case source.Go:
 		goFuncs(f)
 	}
@@ -75,6 +79,32 @@ func tsFuncs(f *source.File) {
 		if params, from, to, ok := tsHandler(f, m[1], len(s)); ok {
 			addFunc(f, s[m[2]:m[3]], params, from, to, f.LineAt(m[2]))
 			n++
+		}
+	}
+}
+
+// tsStaticMethods adds the static methods of the file's classes, with their Owner.
+func tsStaticMethods(f *source.File) {
+	s := f.Code()
+	classes := tsClassRe.FindAllStringSubmatchIndex(f.Skeleton(), -1)
+	if len(classes) == 0 {
+		return
+	}
+	next, owner := 0, ""
+	for _, m := range tsStaticRe.FindAllStringSubmatchIndex(f.Skeleton(), maxFuncs) {
+		for next < len(classes) && classes[next][0] < m[0] {
+			owner = s[classes[next][2]:classes[next][3]]
+			next++
+		}
+		if owner == "" {
+			continue
+		}
+		if params, from, to, ok := tsHandler(f, m[1]-1, len(s)); ok {
+			n := len(f.Funcs)
+			addFunc(f, s[m[2]:m[3]], params, from, to, f.LineAt(m[2]))
+			if len(f.Funcs) > n {
+				f.Funcs[n].Owner = owner
+			}
 		}
 	}
 }

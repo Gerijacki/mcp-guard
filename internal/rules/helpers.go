@@ -21,11 +21,13 @@ import (
 const maxHelperDepth = 3
 
 var (
-	callRe   = regexp.MustCompile(`(?:^|[^\w$.])(?:(?:self|cls|this)\.)?([A-Za-z_$][\w$]*)\s*\(`)
-	goCallRe = regexp.MustCompile(`(?:^|[^\w$])(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*\(`)
+	callRe = regexp.MustCompile(`(?:^|[^\w$.])(?:(?:self|cls|this)\.)?([A-Za-z_$][\w$]*)\s*\(`)
+	// Static method calls: Converter.convert(...)
+	staticCallRe = regexp.MustCompile(`(?:^|[^\w$.])([A-Z][\w$]*\.[A-Za-z_$][\w$]*)\s*\(`)
+	goCallRe     = regexp.MustCompile(`(?:^|[^\w$])(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*\(`)
 	// A statement that mentions a value together with one of these has probably validated it,
 	// so the value is not followed into helpers (precision over recall).
-	validationRe = regexp.MustCompile(`(?i)\bnot\s+in\b|\bin\s+[A-Z][A-Z0-9_]{2,}\b|\.includes\(|\.startswith\(|\.startsWith\(|\bstrings\.HasPrefix|\bre\.(?:match|fullmatch|search)\(|\.test\(|\.MatchString\(|isalnum\(|isalpha\(|isdigit\(|isidentifier\(|\bisinstance\(|allow|valid|sanitiz|\bsafe|resolve\(|is_relative_to`)
+	validationRe = regexp.MustCompile(`(?i)\bnot\s+in\b|\bin\s+[A-Z][A-Z0-9_]{2,}\b|\.includes\(|\.startswith\(|\.startsWith\(|\bstrings\.HasPrefix|\bre\.(?:match|fullmatch|search)\(|\.test\(|\.MatchString\(|isalnum\(|isalpha\(|isdigit\(|isidentifier\(|\bisinstance\(|allow|\w*(?:valid|sanitiz)\w*\s*\(|\bsafe\w*\s*\(|resolve\(|is_relative_to`)
 )
 
 // Resolver finds the single definition of a function that is not defined in the calling file.
@@ -90,10 +92,14 @@ func localFuncs(f *source.File) map[string]source.Func {
 		if handlers[[2]int{fn.BodyFrom, fn.BodyTo}] {
 			continue
 		}
-		if _, dup := funcs[fn.Name]; dup {
-			ambiguous[fn.Name] = true
+		name := fn.Name
+		if fn.Owner != "" {
+			name = fn.Owner + "." + name
 		}
-		funcs[fn.Name] = fn
+		if _, dup := funcs[name]; dup {
+			ambiguous[name] = true
+		}
+		funcs[name] = fn
 	}
 	for name := range ambiguous {
 		delete(funcs, name) // two functions with one name: do not guess which one is called
@@ -204,7 +210,11 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	var views []source.Tool
 	walkTaint(f, t, nil, func(st source.Stmt, taint *taintSet) {
 		validated := validationRe.MatchString(st.Text)
-		for _, m := range re.FindAllStringSubmatchIndex(st.Text, -1) {
+		calls := re.FindAllStringSubmatchIndex(st.Text, -1)
+		if f.Language == source.TypeScript {
+			calls = append(calls, staticCallRe.FindAllStringSubmatchIndex(st.Text, -1)...)
+		}
+		for _, m := range calls {
 			name := st.Text[m[2]:m[3]]
 			fn, local := h.funcs[name]
 			var origin *source.File
@@ -250,6 +260,9 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 // tainted value.
 func taintedParams(f *source.File, fn source.Func, args []string, taint *taintSet, validated bool) []string {
 	var tainted []string
+	if f.Language == source.TypeScript && len(args) == 1 && strings.HasPrefix(args[0], "{") && !validated {
+		return taintedProps(fn, args[0], taint)
+	}
 	for i, a := range args {
 		param := ""
 		if name, val, isKw := strings.Cut(a, "="); isKw && f.Language == source.Python && isPlainIdent(strings.TrimSpace(name)) {
@@ -261,6 +274,37 @@ func taintedParams(f *source.File, fn source.Func, args []string, taint *taintSe
 			continue
 		}
 		tainted = append(tainted, param)
+	}
+	return tainted
+}
+
+// taintedProps matches an object argument, f({ url: x, path }), with the destructured
+// parameters of the same names. A tainted spread reaches all of them.
+func taintedProps(fn source.Func, obj string, taint *taintSet) []string {
+	close := source.MatchClose(obj, 0, source.TypeScript)
+	if close < 0 {
+		return nil
+	}
+	var tainted []string
+	for _, seg := range source.SplitArgs(obj, 1, close, source.TypeScript) {
+		prop := seg.Text(obj)
+		if rest, spread := strings.CutPrefix(prop, "..."); spread {
+			if taint.find(rest) != "" {
+				return fn.Params
+			}
+			continue
+		}
+		name, value, ok := strings.Cut(prop, ":")
+		if !ok {
+			value = name // shorthand
+		}
+		if name = strings.TrimSpace(name); contains(fn.Params, name) && taint.find(value) != "" {
+			tainted = append(tainted, name)
+		}
+	}
+	// The object goes to a parameter that is not destructured.
+	if tainted == nil && len(fn.Params) == 1 && taint.find(obj) != "" {
+		return fn.Params
 	}
 	return tainted
 }

@@ -109,7 +109,7 @@ Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](do
 
 | Language | Recognized |
 |---|---|
-| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()`, low-level `@server.call_tool()`, SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()` |
+| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()` / `mcp.tool()(fn)`, low-level `@server.call_tool()`, SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()` |
 | TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)` and SDK v2 `setRequestHandler("tools/call")`, `{ name, description, inputSchema }` definitions; Claude Agent SDK `tool()`; `fastmcp`: `server.addTool({ ... })` |
 | Go | [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) (`mcp.NewTool`, `s.AddTool`, `AddPrompt`, `AddResource`) and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) (`mcp.AddTool`, `&mcp.Tool{}`) |
 | Client configs | Claude Desktop, Claude Code (`.mcp.json`), VS Code, Cursor, Windsurf, Cline, Zed: any JSON/JSONC with an `mcpServers`/`servers` map; Codex `config.toml` (`[mcp_servers.*]`); Continue-style YAML |
@@ -179,7 +179,7 @@ flowchart LR
 3. **Analyze:** inside each handler, values derived from tool parameters are followed through assignments, and into the helper functions they are passed to (in the same file or, when the call is unambiguous, another one), to dangerous sinks (shell, filesystem, SQL, HTTP requests, `eval`, deserializers…). Sanitizers such as `shlex.quote`, `Path.resolve().is_relative_to()`, `filepath.IsLocal` or parameterized queries break the flow. Descriptions, configs and transports get their own checks.
 4. **Report:** findings carry a stable fingerprint (for code-scanning deduplication), redacted snippets (secrets are never printed in full) and a link to the rule documentation.
 
-Precision is measured, not assumed: `benchmark/corpus.yaml` pins public MCP repositories with every finding labelled true or false positive, and CI fails if per-rule precision drops. It is a fast, precision-first heuristic analyzer, not a full dataflow engine. The trade-offs and known limitations are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Precision is measured, not assumed: `benchmark/corpus.yaml` pins public MCP repositories with every finding labelled true or false positive, and CI fails if per-rule precision drops. Recall is measured too, and it is low: of 30 published advisories for MCP servers ([`benchmark/recall.yaml`](benchmark/recall.yaml)), mcp-guard reports the flaw in 6. All 6 are in the 13 cases used to improve the rules; it finds none of the 17 held-out ones yet. A clean scan is not proof that a server is safe. It is a fast, precision-first heuristic analyzer, not a full dataflow engine. The trade-offs and known limitations are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Output formats
 

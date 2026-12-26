@@ -19,7 +19,7 @@ import (
 // docs/ARCHITECTURE.md for the known limitations.
 
 var (
-	assignRe = regexp.MustCompile(`^(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\s*,\s*[A-Za-z_$][\w$]*)*|\{[^}]*\}|\[[^\]]*\])\s*(?::\s*[^=]+?)?\s*(:=|\+=|=)\s*([^=>][\s\S]*)$`)
+	assignRe = regexp.MustCompile(`^(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\s*,\s*[A-Za-z_$][\w$]*)*|\{(?:[^{}]|\{[^{}]*\})*\}|\[[^\]]*\])\s*(?::\s*[^=]+?)?\s*(:=|\+=|=)\s*([^=>][\s\S]*)$`)
 	// d["k"] = v, d[k] = v, self.x = v, this.x = v: the whole container/field becomes tainted.
 	memberAssignRe = regexp.MustCompile(`^((?:self|this)\.[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)(?:\s*\[[^\]]*\])?\s*(?:\+=|=)\s*([^=>][\s\S]*)$`)
 	// xs.append(v), xs.push(v), s.add(v)...: the receiver becomes tainted.
