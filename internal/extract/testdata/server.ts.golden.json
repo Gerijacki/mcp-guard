@@ -54,19 +54,6 @@
       "dispatcher": true
     },
     {
-      "name": "demo",
-      "line": 7,
-      "params": [],
-      "description": "Delete a file",
-      "annotations": {
-        "destructivehint": "true"
-      },
-      "body_lines": [
-        0,
-        0
-      ]
-    },
-    {
       "name": "search",
       "line": 43,
       "params": [],
