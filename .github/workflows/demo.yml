@@ -26,7 +26,7 @@ jobs:
           version="$(git describe --tags --always 2>/dev/null || echo dev)"
           go build -ldflags "-X github.com/Gerijacki/mcp-guard/internal/cli.version=$version" -o "$HOME/bin/mcp-guard" ./cmd/mcp-guard
           echo "$HOME/bin" >> "$GITHUB_PATH"
-      - uses: charmbracelet/vhs-action@v2
+      - uses: charmbracelet/vhs-action@v3
         with:
           path: demo/demo.tape
       - uses: stefanzweifel/git-auto-commit-action@v7
