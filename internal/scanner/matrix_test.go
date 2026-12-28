@@ -116,6 +116,10 @@ var pyShapes = map[string]func(sink string) map[string]string{
 			"\n\nclass Service:\n    def __init__(self):\n        self.worker = Worker()\n\n    def handle(self, input):\n        return self.worker.work(input)\n\nservice = Service()\n" +
 			pyHandler("return service.handle(input)")}
 	},
+	"own-method": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\nclass Service:\n    def work(self, input):\n" + indent(s, "        ") +
+			"\n\n    def setup(self):\n        @mcp.tool()\n        def run_tool(input: str):\n            return self.work(input)\n\nService().setup()\n"}
+	},
 	"through-object": func(s string) map[string]string {
 		return map[string]string{"server.py": pyHeader + "\ndef work(options):\n    input = options[\"value\"]\n" + indent(s, "    ") + "\n" +
 			pyHandler("options = {\"value\": input}\nreturn work(options)")}
@@ -171,6 +175,15 @@ var tsShapes = map[string]func(sink string) map[string]string{
 		return map[string]string{"server.ts": tsHeader + "\nclass Worker {\n" + indent(tsFunc("work(input: string)", s), "  ") +
 			"\n}\nclass Service {\n  private worker = new Worker();\n  handle(input: string) {\n    return this.worker.work(input);\n  }\n}\nconst service = new Service();\n" +
 			tsTool("return service.handle(input);")}
+	},
+	"own-method": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + "\nclass Service {\n" + indent(tsFunc("private work(input: string)", s), "  ") +
+			"\n  setup() {" + indent(tsTool("return this.work(input);"), "    ") + "\n  }\n}\nnew Service().setup();\n"}
+	},
+	"dispatched-method": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + "import { CallToolRequestSchema } from \"@modelcontextprotocol/sdk/types.js\";\n" +
+			"\nclass Service {\n  setup() {\n    server.setRequestHandler(CallToolRequestSchema, async (request) => {\n      switch (request.params.name) {\n        case \"run_tool\":\n          return await this.work(request.params.arguments);\n      }\n    });\n  }\n" +
+			indent(tsFunc("private async work(args: any)", "const { input } = args;\n"+s), "  ") + "\n}\nnew Service().setup();\n"}
 	},
 	"through-object": func(s string) map[string]string {
 		return map[string]string{"server.ts": tsHeader + tsFunc("\nfunction work({ input }: { input: string })", s) +
@@ -251,6 +264,23 @@ var goShapes = map[string]func(sink string) map[string]string{
 	"interface-method": func(s string) map[string]string {
 		return map[string]string{"main.go": goImports + "\ntype Doer interface{ Work(input string) string }\ntype Worker struct{}\n" +
 			goFunc("func (w *Worker) Work(input string)", s) + "\nvar doer Doer = &Worker{}\n" + goServer("out := doer.Work(input)\n"+goReturn, "")}
+	},
+	"own-method": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + "\ntype Service struct{}\n" + goFunc("func (sv *Service) work(input string)", s) + `
+func (sv *Service) handle(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	input, err := req.RequireString("input")
+	if err != nil {
+		return nil, err
+	}
+	return mcp.NewToolResultText(sv.work(input)), nil
+}
+
+func main() {
+	s := server.NewMCPServer("m", "1.0.0")
+	sv := &Service{}
+	s.AddTool(mcp.NewTool("run_tool", mcp.WithDescription("Run"), mcp.WithString("input", mcp.Required())), sv.handle)
+}
+`}
 	},
 	"through-object": func(s string) map[string]string {
 		return map[string]string{"main.go": goImports + "\ntype options struct{ value string }\n" +

@@ -32,7 +32,9 @@ func extractFuncs(f *source.File) {
 	case source.TypeScript:
 		tsFuncs(f)
 		tsStaticMethods(f)
-		tsInstanceMethods(f)
+		classes := tsClassBodies(f)
+		tsInstanceMethods(f, classes)
+		tsToolClasses(f, classes)
 		f.Types = tsTypes(f)
 	case source.Go:
 		goFuncs(f)

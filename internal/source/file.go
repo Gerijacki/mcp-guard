@@ -115,7 +115,8 @@ type Tool struct {
 	// that receive tainted values, and Guards lists the caller bodies whose guard evidence
 	// (path checks, allowlists) also protects the helper.
 	Helper string
-	// Class is the class of a method analyzed as a helper view, for its self and this calls.
+	// Class is the class the code is written in, for its self and this calls: that of a
+	// method analyzed as a helper view, or the one around a tool or handler.
 	Class string
 	// Guards holds the code (comments removed) of the calling tools, whose checks also protect
 	// the helper; File.CodeText appends it.

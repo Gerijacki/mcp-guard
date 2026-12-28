@@ -706,9 +706,10 @@ cases:
       - "src/config.ts"
       - "src/index.ts"
       - "test-token.js"
-    status: missed
-    cause: flow-not-followed
-    why: "a dispatcher passes the arguments object to private methods"
+    status: detected
+    match:
+      file: "src/index.ts"
+      tool: "CallToolRequestSchema handler (via handleScanDirectory)"
   - advisory: GHSA-j98m-w3xp-9f56
     repo: haris-musa/excel-mcp-server
     commit: de4dc75f6ba629ccd2e097f5963235846be622e6
@@ -752,9 +753,10 @@ cases:
     summary: "a11y-mcp: Server-Side Request Forgery (SSRF) vulnerability in A11yServer function"
     files:
       - "src/index.js"
-    status: missed
-    cause: flow-not-followed
-    why: "a dispatcher passes the arguments object to a method"
+    status: detected
+    match:
+      file: "src/index.js"
+      tool: "CallToolRequestSchema handler (via auditWebpage)"
   - advisory: GHSA-3p2m-h2v6-g9mx
     repo: mobile-next/mobile-mcp
     commit: bf1a0bd0c7964cb775feefba730987786ceb61f7
@@ -858,9 +860,10 @@ cases:
     summary: "mcp-package-docs vulnerable to command injection in several tools"
     files:
       - "src/package-docs-server.ts"
-    status: missed
-    cause: flow-not-followed
-    why: "a dispatcher passes the arguments object to private methods"
+    status: detected
+    match:
+      file: "src/package-docs-server.ts"
+      tool: "CallToolRequestSchema handler (via searchPackageDocs) → isGoPackageInstalledLocally"
   - advisory: GHSA-xj5p-8h7g-76m7
     repo: translated/lara-mcp
     commit: ab6ddeb55ab87c0df28822f968b7e24364ca02c5
