@@ -250,11 +250,19 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) || keepsClean(stmt, r, taint) {
 		return false
 	}
+	// new URL(x) points where x does. With a second argument x may be relative to it.
+	if m := newURLRe.FindStringIndex(r); m != nil {
+		if args := callArgs(r, m[1]-1, source.TypeScript); len(args) == 1 {
+			r = args[0]
+		}
+	}
 	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) {
 		return true
 	}
 	return urlHostTainted(r, taint) != ""
 }
+
+var newURLRe = regexp.MustCompile(`^new\s+URL\s*\(`)
 
 var (
 	// client.get(x) on a client made by a cache or a database library is not a request.

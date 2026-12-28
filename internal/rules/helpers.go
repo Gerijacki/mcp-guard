@@ -272,6 +272,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	follow := func(_, rhs string, _ *taintSet) bool {
 		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t)
 	}
+	own := "" // the caller's code, built once: it guards every helper it calls
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
 		if id := literalArgv(st.Text, f.Language); id != "" {
 			literal[id] = true
@@ -308,7 +309,10 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			}
 			argv := paramsWhere(fn, args, func(a string) bool { return literal[a] || hasLiteralHead(a, f.Language) })
 			hosts := paramsWhere(fn, args, func(a string) bool { return fixed[a] || hasFixedHost(a, taint) })
-			guards := append(append([]string(nil), t.Guards...), f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo}))
+			if own == "" {
+				own = f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo})
+			}
+			guards := append(append([]string(nil), t.Guards...), own)
 			if local {
 				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {

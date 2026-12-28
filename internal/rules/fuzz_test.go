@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,6 +116,15 @@ def f(x):
 		"many assignments": strings.Repeat(`x = x + y
 `, size/10),
 	}
+	// One dispatcher with hundreds of cases, each calling a method that works on the
+	// arguments: every helper is checked against everything its caller says.
+	var cases, methods strings.Builder
+	for i := range 800 {
+		fmt.Fprintf(&cases, "        case \"t%d\": return this.handle%d(request.params.arguments);\n", i, i)
+		fmt.Fprintf(&methods, "  private handle%d(args) {\n    const target = args.path;\n    return fs.readFileSync(target) + fetch(args.url) + execSync(args.cmd);\n  }\n", i)
+	}
+	inputs["large dispatcher"] = "class S {\n  setup() {\n    server.setRequestHandler(CallToolRequestSchema, async (request) => {\n      switch (request.params.name) {\n" +
+		cases.String() + "      }\n    });\n  }\n" + methods.String() + "}\n"
 	all := Builtin()
 	for name, content := range inputs {
 		for _, lang := range []source.Language{source.Python, source.TypeScript, source.Go} {
