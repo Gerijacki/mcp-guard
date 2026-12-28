@@ -358,3 +358,37 @@ func TestChecksArePerValue(t *testing.T) {
 		}
 	}
 }
+
+// A helper called directly inside another call is followed like any other.
+func TestNestedCallsAreFollowed(t *testing.T) {
+	py := func(helpers, body string) string {
+		return pyHeader + "\n" + helpers + "\n\n@mcp.tool()\ndef run_tool(input: str):\n" + indent(body, "    ") + "\n"
+	}
+	ts := func(helpers, body string) string {
+		return tsHeader + "\n" + helpers + "\nserver.tool(\"run_tool\", \"Run\", { input: z.string() }, async ({ input }) => {\n" + indent(body, "  ") + "\n});\n"
+	}
+	goTool := func(helper, call string) string {
+		return goImports + goServer(call, "") + helper
+	}
+	const pyRead = "def read(path):\n    return open(path).read()"
+	const tsRead = "function read(p: string) {\n  return fs.readFileSync(p);\n}"
+	for _, tc := range []struct{ name, file, code string }{
+		{"function", "a.py", py(pyRead, "return str(read(input))")},
+		{"three deep", "a.py", py(pyRead, "return str(len(read(input)))")},
+		{"method", "a.py", py("class Repo:\n    def read(self, path):\n        return open(path).read()\n\nrepo = Repo()", "return str(repo.read(input))")},
+		{"typescript", "a.ts", ts(tsRead, "return String(read(input));")},
+		{"go", "a.go", goTool(goFunc("func read(p string)", "data, _ := os.ReadFile(p)\nreturn string(data)"), "return mcp.NewToolResultText(strings.TrimSpace(read(input))), nil")},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.code), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		res, err := Scan(Options{Root: dir, Rules: rules.Builtin()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(res.Findings, func(f finding.Finding) bool { return f.RuleID == "MCPG001" }) {
+			t.Errorf("%s: the flaw in the helper was not reported", tc.name)
+		}
+	}
+}
