@@ -42,7 +42,7 @@ var ssrfSinks = map[source.Language][]ssrfSink{
 
 var (
 	// Evidence that the destination is restricted: allowlists, private-address checks, SSRF helpers.
-	ssrfGuardRe = regexp.MustCompile(`(?i)allow(?:ed)?[_-]?(?:hosts?|domains?|urls?|origins?|list|schemes?)|\bALLOWED_\w+|whitelist|is_?private|is_?global|is_?loopback|\bipaddress\.|ip_?address\s*\(|\bisIP\s*\(|private[_-]?ip|ssrf|safe_?(?:url|fetch|request|get)|validate_?(?:url|host|domain)|is_?(?:safe|allowed)_?(?:url|host|domain)|dns\.lookup|getaddrinfo|blocklist|denylist|netip\.`)
+	ssrfGuardRe = regexp.MustCompile(`(?i)allow(?:ed)?[_-]?(?:hosts?|domains?|urls?|origins?|list|schemes?)|\bALLOWED_\w+|whitelist|is_?private|is_?global|is_?loopback|\bipaddress\.|ip_?address\s*\(|\bisIP\s*\(|private[_-]?ip|ssrf|safe_?(?:url|fetch|request|get)|validate_?\w{0,20}?(?:url|host|domain|endpoint)|is_?(?:safe|allowed)_?(?:url|host|domain)|dns\.lookup|getaddrinfo|blocklist|denylist|netip\.`)
 	// A literal scheme and authority at the start of the URL: only what follows "https://" up
 	// to the first "/" decides the destination.
 	literalOriginRe = regexp.MustCompile("^(?:[fFrRbB]{0,2})[\"'`]https?://([^/?#\"'`]*)")

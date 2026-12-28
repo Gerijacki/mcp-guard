@@ -91,6 +91,9 @@ func assignedIDs(lhs string) []string {
 type taintSet struct {
 	order []string
 	has   map[string]bool
+	// cleared matches the properties of a tainted object that were checked: after
+	// validate(params.query), params.query is clean and params.url is not.
+	cleared []*regexp.Regexp
 }
 
 func newTaintSet(params []string) *taintSet {
@@ -110,8 +113,43 @@ func (t *taintSet) add(id string) {
 
 func (t *taintSet) remove(id string) { t.has[id] = false }
 
+// check records that stmt validates id. When stmt only reads properties of id, only those
+// are cleared, and they are returned.
+func (t *taintSet) check(stmt, id string) []string {
+	paths := propertyPaths(stmt, id)
+	if paths == nil {
+		t.remove(id)
+		return nil
+	}
+	for _, p := range paths {
+		t.cleared = append(t.cleared, regexp.MustCompile(`(^|[^\w$.])`+regexp.QuoteMeta(p)+`($|[^\w$])`))
+	}
+	return paths
+}
+
+// propertyPaths returns how stmt reads properties of id (id.name, id?.name, id["name"]), or
+// nil when it also uses id in another way: on its own, through a method, or not at all.
+func propertyPaths(stmt, id string) []string {
+	quoted := regexp.QuoteMeta(id)
+	property := regexp.MustCompile(`(^|[^\w$.])(` + quoted + `(?:(?:\?\.|\.)[A-Za-z_$][\w$]*|\[\s*(?:"[^"\]]*"|'[^'\]]*')\s*\]))`)
+	var paths []string
+	for _, m := range property.FindAllStringSubmatchIndex(stmt, -1) {
+		if strings.HasPrefix(strings.TrimLeft(stmt[m[5]:], " "), "(") {
+			return nil // id.get("x"): a method of the object
+		}
+		paths = append(paths, stmt[m[4]:m[5]])
+	}
+	if source.ContainsIdent(property.ReplaceAllString(stmt, "${1} "), id) {
+		return nil
+	}
+	return paths
+}
+
 // find returns the first tainted identifier mentioned in text, or "".
 func (t *taintSet) find(text string) string {
+	for _, re := range t.cleared {
+		text = re.ReplaceAllString(text, "${1} ${2}")
+	}
 	for _, id := range t.order {
 		if t.has[id] && source.ContainsIdent(text, id) {
 			return id
