@@ -61,8 +61,10 @@ cases:
       - "src/tools/handlers/brand-intake.ts"
       - "src/utils/asset-paths.ts"
       - "src/utils/safe-fetch.ts"
-    status: missed
-    why: "the fetch calls sit in a 3,000-line dispatcher; likely silenced by MCPG009 treating guard evidence anywhere in a handler as protecting all of it"
+    status: detected
+    match:
+      file: "src/tools/handlers.ts"
+      tool: "CallToolRequestSchema handler (via handleToolCall) → handleToolCallInner"
   - advisory: GHSA-c4hm-4h84-2cf3
     repo: ruvnet/ruflo
     commit: 4e18ad84c6c61be7ef43f62e371f8303a0f7517d

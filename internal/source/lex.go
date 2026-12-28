@@ -475,7 +475,8 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 
 // isBlockBrace guesses whether the '{' at i opens a code block (function body, if, for…)
 // rather than an object/composite literal: it must end the line and follow ')' or a
-// space-separated keyword/expression, but not '=', ':', ',', '(' or `return`.
+// space-separated keyword/expression, but not '=', ':', ',', '(' or `return`. The exception
+// for ':' is a switch label, `case x: {`.
 func isBlockBrace(s string, i int, lang Language) bool {
 	j := i + 1
 	for j < len(s) && (s[j] == ' ' || s[j] == '\t' || s[j] == '\r') {
@@ -499,6 +500,9 @@ func isBlockBrace(s string, i int, lang Language) bool {
 	if k < 0 {
 		return true
 	}
+	if s[k] == ':' && isSwitchLabel(s[strings.LastIndexByte(s[:k], '\n')+1:k]) {
+		return true
+	}
 	if strings.IndexByte("=:,([?&|", s[k]) >= 0 {
 		return false
 	}
@@ -507,6 +511,12 @@ func isBlockBrace(s string, i int, lang Language) bool {
 		w--
 	}
 	return s[w+1:k+1] != "return"
+}
+
+// isSwitchLabel reports whether the text of a line up to a ':' is a `case` or `default` label.
+func isSwitchLabel(label string) bool {
+	label = strings.TrimSpace(label)
+	return label == "default" || strings.HasPrefix(label, "case ")
 }
 
 // ContainsIdent reports whether name occurs in text as a standalone identifier that is

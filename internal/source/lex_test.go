@@ -93,3 +93,12 @@ func TestIdentIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestStatementsSwitchCaseBlocks(t *testing.T) {
+	src := "switch (name) {\n  case 'a': {\n    const input = parse(args);\n    break;\n  }\n  default: {\n    run(input);\n  }\n}"
+	f := NewFile("x.ts", TypeScript, src)
+	want := []string{"switch (name) {", "case 'a': {", "const input = parse(args)", "break", "default: {", "run(input)"}
+	if got := stmtTexts(f); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
