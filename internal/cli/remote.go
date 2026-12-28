@@ -42,5 +42,8 @@ func resolveTarget(arg string, stderr io.Writer) (target, error) {
 		return local, err
 	}
 	fmt.Fprintf(stderr, "scanning %s (downloaded, not installed)\n", pkg.Label)
+	for _, w := range pkg.Warnings {
+		fmt.Fprintln(stderr, "warning:", w)
+	}
 	return target{root: pkg.Dir, label: pkg.Label, remote: true, published: pkg.Published, cleanup: cleanup}, nil
 }

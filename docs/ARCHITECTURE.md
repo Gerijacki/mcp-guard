@@ -96,7 +96,7 @@ The planned upgrade path is a proper AST (tree-sitter via a pure-Go runtime, or 
 
 ## Published packages
 
-`scan npm:…` and `pypi:…` differ from a directory scan (`scanner.Options`): `Published` includes `dist/` and `build/` and warns about minified or oversized files; `NoSuppressions` ignores inline suppressions; `DisplayRoot` replaces the temporary directory with `npm/<name>@<version>`, which keeps paths, fingerprints and baselines stable. The CLI does not discover a config file inside downloaded content. Compiled TypeScript is handled by rewriting CommonJS call forms (`(0, child_process_1.exec)(x)`) before rules see them (`internal/source/imports.go`).
+`scan npm:…` and `pypi:…` differ from a directory scan (`scanner.Options`): `Published` skips no directory or test file and warns about minified, oversized or binary files; `NoSuppressions` ignores inline suppressions; `DisplayRoot` replaces the temporary directory with `npm/<name>@<version>`, which keeps paths, fingerprints and baselines stable. `internal/fetch` extracts what an installer would write (the wrapping directory of a tarball stripped, any non-directory entry as a file), rejects two different contents for one path, and renames names that Windows cannot hold so results match across platforms. The CLI does not discover a config file inside downloaded content. Compiled TypeScript is handled by rewriting CommonJS call forms (`(0, child_process_1.exec)(x)`) before rules see them (`internal/source/imports.go`).
 
 ## Adding a built-in rule
 

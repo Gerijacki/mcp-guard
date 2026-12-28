@@ -100,8 +100,9 @@ type Options struct {
 	RequireIgnoreReason bool
 	// WarnUnusedIgnores reports suppression comments that suppress nothing.
 	WarnUnusedIgnores bool
-	// Published scans a registry artifact: the code in dist/ and build/ is what runs, and
-	// files that are too large or minified to analyze are worth a warning.
+	// Published scans a registry artifact. All of it can run, so the directories and test
+	// files that a source tree scan skips are included, and files that cannot be analyzed
+	// are worth a warning.
 	Published bool
 	// NoSuppressions ignores 'mcp-guard:ignore' comments: the authors of third-party code
 	// do not get to hide findings from the person vetting it.
@@ -296,6 +297,9 @@ func Scan(opts Options) (*Result, error) {
 
 	if opts.Published && res.Skipped.TooLarge > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%d files larger than %d bytes were not analyzed; raise --max-file-size to include them", res.Skipped.TooLarge, opts.MaxFileSize))
+	}
+	if opts.Published && res.Skipped.Binary > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%d source files contain NUL bytes and were not analyzed", res.Skipped.Binary))
 	}
 	if minified > 0 {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%d files are minified or bundled: they are hard to analyze, so finding nothing in them says little; scan the source repository too", minified))
@@ -544,8 +548,8 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			published := opts.Published && (d.Name() == "dist" || d.Name() == "build")
-			if p != root && (skipDirs[d.Name()] && !published || matchAny(opts.Ignore, rel) || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())])) {
+			skipped := !opts.Published && (skipDirs[d.Name()] || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())]))
+			if p != root && (skipped || matchAny(opts.Ignore, rel)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -553,7 +557,7 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		if !d.Type().IsRegular() || skipFiles[strings.ToLower(d.Name())] || matchAny(opts.Ignore, rel) {
 			return nil
 		}
-		if !opts.IncludeTests && isTestFile(d.Name()) {
+		if !opts.IncludeTests && !opts.Published && isTestFile(d.Name()) {
 			return nil
 		}
 		if source.DetectLanguage(p) == source.Unknown {

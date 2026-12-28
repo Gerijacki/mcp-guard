@@ -78,9 +78,9 @@ mcp-guard scan github:owner/repo@v1.2.0        # a branch, tag or commit; defaul
 mcp-guard tools npm:some-mcp-server            # which tools would you be giving your agent?
 ```
 
-A downloaded package gets no say in its own scan: its `.mcp-guard.yaml` and `mcp-guard:ignore` comments have no effect (`--config` still works). For npm and PyPI, `dist/` and `build/` are scanned too, because that is the code that runs.
+A downloaded package gets no say in its own scan: its `.mcp-guard.yaml` and `mcp-guard:ignore` comments have no effect (`--config` still works). For npm and PyPI, everything in the release is scanned, including `dist/`, `vendor/`, `node_modules/` and test files, because any of it can run. An archive with two different files for one path is rejected.
 
-A clean result is not proof that a package is safe: detection is heuristic (see [recall](#how-it-works)), dependencies are not analyzed, and minified or oversized files are reported as warnings because little can be found in them. `github:` downloads have no registry digest to verify.
+A clean result is not proof that a package is safe: detection is heuristic (see [recall](#how-it-works)), dependencies that are not bundled in the release are not analyzed, and neither are files without a source extension. Minified or oversized files are reported as warnings because little can be found in them. A PyPI release can hold several wheels; only one is scanned, and a warning names it. `github:` downloads have no registry digest to verify.
 
 ## Install
 
