@@ -58,8 +58,8 @@ func TestTypeScriptStaticMethods(t *testing.T) {
 	if fn := funcs["fetchIt"]; fn.Owner != "Markdownify" || !reflect.DeepEqual(fn.Params, []string{"url"}) {
 		t.Errorf("static method = %+v", fn)
 	}
-	if _, ok := funcs["instance"]; ok {
-		t.Error("instance methods are not resolvable and must not be listed")
+	if fn := funcs["instance"]; fn.Owner != "Markdownify" || fn.Class != "Markdownify" {
+		t.Errorf("instance method = %+v: it must only be reachable through its class", fn)
 	}
 }
 
@@ -85,5 +85,26 @@ def register(mcp: FastMCP) -> None:
 	}
 	if want := []string{"export variant", "renamed x"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tools = %q, want %q", got, want)
+	}
+}
+
+func TestObjectTypes(t *testing.T) {
+	for _, tc := range []struct {
+		lang source.Language
+		src  string
+		want map[string]string
+	}{
+		{source.Python, "repo = Repo()\nself.client = pkg.Client(url)\ntwice = A()\ntwice = B()\ndef f(store: Store): pass\n",
+			map[string]string{"repo": "Repo", "self.client": "Client", "twice": "", "store": "Store"}},
+		{source.TypeScript, "const repo = new Repo();\nclass S {\n  private cache = new Cache();\n  constructor(private readonly api: Api) {\n    this.db = new Db();\n  }\n}\n",
+			map[string]string{"repo": "Repo", "cache": "Cache", "this.cache": "Cache", "this.api": "Api", "this.db": "Db"}},
+	} {
+		f := source.NewFile("x", tc.lang, tc.src)
+		Extract(f)
+		for name, class := range tc.want {
+			if f.Types[name] != class {
+				t.Errorf("%s: type of %q = %q, want %q", tc.lang, name, f.Types[name], class)
+			}
+		}
 	}
 }

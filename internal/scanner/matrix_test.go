@@ -259,43 +259,7 @@ var goShapes = map[string]func(sink string) map[string]string{
 }
 
 // matrixGaps are the vulnerable cells that are not reported yet.
-var matrixGaps = []string{
-	"python/command/field-method",
-	"python/command/imported-instance",
-	"python/command/instance-method",
-	"python/command/static-method",
-	"python/deserialization/field-method",
-	"python/deserialization/imported-instance",
-	"python/deserialization/instance-method",
-	"python/deserialization/static-method",
-	"python/file/field-method",
-	"python/file/imported-instance",
-	"python/file/instance-method",
-	"python/file/static-method",
-	"python/sql/field-method",
-	"python/sql/imported-instance",
-	"python/sql/instance-method",
-	"python/sql/static-method",
-	"python/ssrf/field-method",
-	"python/ssrf/imported-instance",
-	"python/ssrf/instance-method",
-	"python/ssrf/static-method",
-	"typescript/command/field-method",
-	"typescript/command/imported-instance",
-	"typescript/command/instance-method",
-	"typescript/deserialization/field-method",
-	"typescript/deserialization/imported-instance",
-	"typescript/deserialization/instance-method",
-	"typescript/file/field-method",
-	"typescript/file/imported-instance",
-	"typescript/file/instance-method",
-	"typescript/sql/field-method",
-	"typescript/sql/imported-instance",
-	"typescript/sql/instance-method",
-	"typescript/ssrf/field-method",
-	"typescript/ssrf/imported-instance",
-	"typescript/ssrf/instance-method",
-}
+var matrixGaps = []string{}
 
 // matrixNoise are the safe cells that are reported anyway.
 var matrixNoise = []string{

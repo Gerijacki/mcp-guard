@@ -22,8 +22,8 @@ const maxHelperDepth = 3
 
 var (
 	callRe = regexp.MustCompile(`(?:^|[^\w$.])(?:(?:self|cls|this)\.)?([A-Za-z_$][\w$]*)\s*\(`)
-	// Static method calls: Converter.convert(...)
-	staticCallRe = regexp.MustCompile(`(?:^|[^\w$.])([A-Z][\w$]*\.[A-Za-z_$][\w$]*)\s*\(`)
+	// Method calls on an object: repo.read(, this.repo.read(, self.read(
+	methodCallRe = regexp.MustCompile(`(?:^|[^\w$.])((?:self|this)\.[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\.(#?[A-Za-z_$][\w$]*)\s*\(`)
 	goCallRe     = regexp.MustCompile(`(?:^|[^\w$])(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*\(`)
 	// A statement that mentions a value together with one of these has probably validated it,
 	// so the value is not followed into helpers (precision over recall).
@@ -67,7 +67,7 @@ func (c CrossCall) view() source.Tool {
 	}
 	return source.Tool{
 		Name: name, Kind: c.Kind, Line: c.Line, Annotations: c.Annotations,
-		Params: c.Params, Helper: c.Fn.Name, Guards: c.Guards,
+		Params: c.Params, Helper: c.Fn.Name, Guards: c.Guards, Class: c.Fn.Class,
 		BodyFrom: c.Fn.BodyFrom, BodyTo: c.Fn.BodyTo, BodyStart: c.Fn.BodyStart, BodyEnd: c.Fn.BodyEnd,
 	}
 }
@@ -92,19 +92,49 @@ func localFuncs(f *source.File) map[string]source.Func {
 		if handlers[[2]int{fn.BodyFrom, fn.BodyTo}] {
 			continue
 		}
-		name := fn.Name
-		if fn.Owner != "" {
-			name = fn.Owner + "." + name
+		for _, name := range FuncNames(fn) {
+			if _, dup := funcs[name]; dup && funcs[name].BodyFrom != fn.BodyFrom {
+				ambiguous[name] = true
+			}
+			funcs[name] = fn
 		}
-		if _, dup := funcs[name]; dup {
-			ambiguous[name] = true
-		}
-		funcs[name] = fn
 	}
 	for name := range ambiguous {
 		delete(funcs, name) // two functions with one name: do not guess which one is called
 	}
 	return funcs
+}
+
+// FuncNames are the names a function is called by: its own, unless it is only reachable
+// through its class (Owner), and Class.name for methods.
+func FuncNames(fn source.Func) []string {
+	var names []string
+	if fn.Owner == "" {
+		names = append(names, fn.Name)
+	}
+	if fn.Class != "" {
+		names = append(names, fn.Class+"."+fn.Name)
+	}
+	return names
+}
+
+// methodCalls finds the calls on objects whose class is known, as (name, offset of "(") with
+// name in the Class.method form. current is the class of the code being walked, if any.
+func methodCalls(f *source.File, stmt, current string) (names []string, parens []int) {
+	for _, m := range methodCallRe.FindAllStringSubmatchIndex(stmt, -1) {
+		receiver, method := stmt[m[2]:m[3]], stmt[m[4]:m[5]]
+		class := f.Types[receiver]
+		switch {
+		case receiver == "this" || receiver == "self":
+			class = current
+		case class == "" && receiver[0] >= 'A' && receiver[0] <= 'Z' && !strings.Contains(receiver, "."):
+			class = receiver // a static method
+		}
+		if class != "" {
+			names, parens = append(names, class+"."+method), append(parens, m[1]-1)
+		}
+	}
+	return names, parens
 }
 
 // taintBodies is toolBodies plus the same-file helper views. Calls into other files are only
@@ -210,12 +240,16 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	var views []source.Tool
 	walkTaint(f, t, nil, func(st source.Stmt, taint *taintSet) {
 		validated := validationRe.MatchString(st.Text)
-		calls := re.FindAllStringSubmatchIndex(st.Text, -1)
-		if f.Language == source.TypeScript {
-			calls = append(calls, staticCallRe.FindAllStringSubmatchIndex(st.Text, -1)...)
+		var names []string
+		var parens []int
+		for _, m := range re.FindAllStringSubmatchIndex(st.Text, -1) {
+			names, parens = append(names, st.Text[m[2]:m[3]]), append(parens, m[1]-1)
 		}
-		for _, m := range calls {
-			name := st.Text[m[2]:m[3]]
+		if f.Language != source.Go { // goCallRe already matches any receiver
+			n, p := methodCalls(f, st.Text, t.Class)
+			names, parens = append(names, n...), append(parens, p...)
+		}
+		for i, name := range names {
 			fn, local := h.funcs[name]
 			var origin *source.File
 			if !local {
@@ -227,7 +261,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 					continue
 				}
 			}
-			tainted := taintedParams(f, fn, callArgs(st.Text, m[1]-1, f.Language), taint, validated)
+			tainted := taintedParams(f, fn, callArgs(st.Text, parens[i], f.Language), taint, validated)
 			if len(tainted) == 0 {
 				continue
 			}

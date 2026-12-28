@@ -249,7 +249,14 @@ repos:
       expect:
         tools: 1
         configs: 0
-        findings: {}
+        findings:
+            MCPG001: 1
+      labels:
+        - rule: MCPG001
+          file: src/openapi-mcp-server/client/http-client.ts
+          tool: CallToolRequestSchema handler (via executeOperation) → prepareFileUpload
+          label: tp
+          note: reads any file the call names; reachable only when the OpenAPI spec declares a binary field, and the bundled spec declares none
     - name: tadata-org/fastapi_mcp
       commit: e5cad13cabfc725bbcb047e526816d887d96da62
       expect:
