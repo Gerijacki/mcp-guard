@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
@@ -87,11 +88,16 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 	}
 	var out []finding.Finding
 	for _, t := range tools {
+		t.FixedParams = append(slices.Clip(t.FixedParams), t.FixedHost...)
 		guard, protected := newValueGuard(f, t, guardRe)
 		if protected {
 			continue
 		}
-		walkTaintWith(f, t, guardRe, ssrfPropagates, func(st source.Stmt, taint *taintSet) {
+		stores := map[string]bool{} // clients of a cache or a database
+		walkTaintWith(f, t, guardRe, propagates(t), func(st source.Stmt, taint *taintSet) {
+			if m := clientAssignRe.FindStringSubmatch(st.Text); m != nil {
+				stores[m[1]] = storeClientRe.MatchString(m[2])
+			}
 			guard.apply(st.Text, taint)
 			for _, s := range sinks {
 				loc := s.re.FindStringIndex(st.Text)
@@ -99,6 +105,9 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 					continue
 				}
 				args := callArgs(st.Text, loc[1]-1, f.Language)
+				if m := storeCallRe.FindStringSubmatch(st.Text[loc[0]:loc[1]]); m != nil && stores[m[1]] {
+					continue
+				}
 				p := ""
 				for _, i := range s.urlArgs {
 					if i < len(args) {
@@ -238,13 +247,49 @@ func urlHostPart(expr string) string {
 // model-chosen destination; anything else keeps the default behavior.
 func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	r := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rhs), "await "))
-	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) {
+	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) || keepsClean(stmt, r, taint) {
 		return false
 	}
 	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) {
 		return true
 	}
 	return urlHostTainted(r, taint) != ""
+}
+
+var (
+	// client.get(x) on a client made by a cache or a database library is not a request.
+	storeClientRe  = regexp.MustCompile(`(?i)cache|redis|memcache|mongo|dynamo|database`)
+	clientAssignRe = regexp.MustCompile(`^(?:(?:const|let|var)\s+)?(client|session)\s*(?::\s*[\w.\[\]]+\s*)?(?::=|=)\s*([\s\S]+)$`)
+	storeCallRe    = regexp.MustCompile(`^(client|session)\.`)
+	// body.next, work.get("cited_by_api_url"): a link the API that was called returned.
+	paginationRe = regexp.MustCompile(`^([A-Za-z_$][\w$]*)(?:\??\.[A-Za-z_$][\w$]*)*(?:\??\.next\b|(?:\.get\s*\(|\[)\s*["']\w+_api_url["'])`)
+	// url = add_query_params(url, value): the helper extends the URL it is given.
+	extendsURLRe = regexp.MustCompile(`^(?:[\w$]+\.)*_?(?:add|append|with)_?\w*\s*\(\s*([A-Za-z_$][\w$]*)\s*,`)
+)
+
+// isPaginationLink reports whether rhs reads such a link from something other than the
+// model's own arguments object.
+func isPaginationLink(rhs string, t source.Tool) bool {
+	m := paginationRe.FindStringSubmatch(rhs)
+	return m != nil && (t.Helper != "" || !contains(t.Params, m[1]))
+}
+
+// propagates is ssrfPropagates plus the links returned by the APIs a tool calls.
+func propagates(t source.Tool) func(stmt, rhs string, taint *taintSet) bool {
+	return func(stmt, rhs string, taint *taintSet) bool {
+		r := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rhs), "await "))
+		return !isPaginationLink(r, t) && ssrfPropagates(stmt, rhs, taint)
+	}
+}
+
+// keepsClean reports whether stmt passes an untainted URL through a helper that adds to it.
+func keepsClean(stmt, rhs string, taint *taintSet) bool {
+	m := extendsURLRe.FindStringSubmatch(rhs)
+	if m == nil || !strings.Contains(strings.ToLower(m[1]), "url") || taint.has[m[1]] {
+		return false
+	}
+	ids, _, ok := assignment(stmt)
+	return ok && len(ids) == 1 && ids[0] == m[1]
 }
 
 // urlPartsRe matches taking only what follows the host out of a parsed URL:

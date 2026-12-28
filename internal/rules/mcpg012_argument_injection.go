@@ -29,7 +29,7 @@ var (
 		source.Go:         regexp.MustCompile(`\bexec\.Command(?:Context)?\s*\(`),
 	}
 	// Evidence that a leading "-" is rejected or the value is validated by pattern.
-	dashGuardRe = regexp.MustCompile(`(?i)\.startswith\s*\(\s*["']-|\.startsWith\s*\(\s*["']-|strings\.HasPrefix\s*\([^,]+,\s*"-"|\.lstrip\s*\(\s*["']-|\bre\.(?:fullmatch|match)\s*\(|\.MatchString\s*\(|\.test\s*\(|isalnum\s*\(|isalpha\s*\(|isidentifier\s*\(|isdigit\s*\(|\bregexp\.(?:MustCompile|Compile)\b`)
+	dashGuardRe = regexp.MustCompile(`(?i)\.startswith\s*\(\s*["']-|\.startsWith\s*\(\s*["']-|strings\.HasPrefix\s*\([^,]+,\s*"-"|\.lstrip\s*\(\s*["']-|\bre\.(?:fullmatch|match)\s*\(|\.MatchString\s*\(|\.test\s*\(|isalnum\s*\(|isalpha\s*\(|isidentifier\s*\(|isdigit\s*\(|\bregexp\.(?:MustCompile|Compile)\b|validate_?(?:git_?)?(?:ref|revision|branch_?name)\w*\s*\(`)
 	shellTrueRe = regexp.MustCompile(`\bshell\s*(?:=|:)\s*(?:True|true)\b`)
 )
 

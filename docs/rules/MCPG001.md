@@ -55,3 +55,9 @@ Details that keep it precise:
 - A clean reassignment (`path = "/srv/default.txt"`) at the top level of the handler clears the taint.
 - When the tool hands the value to a helper function (same file, or another file when the call is unambiguous), the helper is analyzed with that value tainted and the finding is reported at the real sink (`tool (via helper)`). Checks done in the caller protect the helper.
 - Your own helpers can be declared in `.mcp-guard.yaml` under `extend:` (see [custom rules](../custom-rules.md)).
+
+## Not reported
+
+- Temporary files and directories whose location the model does not choose (`tempfile` without `dir=`).
+- Paths returned by a `validate_*_path` / `validate*Path` helper.
+- A value passed to `touch()`, which takes a mode and flags, not a path.

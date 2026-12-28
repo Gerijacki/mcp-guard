@@ -2,7 +2,9 @@ package rules
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
@@ -15,7 +17,7 @@ type secretLeakRule struct{}
 
 var (
 	secretNameRe = regexp.MustCompile(`(?i)(?:api[_-]?key|apikey|secret|token|passw(?:or)?d|passwd|credential|private[_-]?key|bearer|auth[_-]?header|authorization)`)
-	notSecretRe  = regexp.MustCompile(`(?i)(?:^|_)(?:id|ids|url|uri|path|file|dir|host|name|count|limit|max|min|ttl|expir\w*|type|region|timeout|len|length|size|usage|used|budget|tokenizer|tokens|endpoint|prefix|suffix|mode|enabled|flag)(?:$|_)|(?:Id|Url|Uri|Path|File|Dir|Host|Name|Count|Limit|Max|Min|Ttl|Type|Region|Timeout|Length|Size|Usage|Tokens|Endpoint)$`)
+	notSecretRe  = regexp.MustCompile(`(?i)(?:^|_)(?:id|ids|url|uri|path|file|dir|host|name|count|limit|max|min|ttl|expir\w*|type|region|timeout|len|length|size|usage|used|budget|tokenizer|tokens|arn|vendor|kind|status|endpoint|prefix|suffix|mode|enabled|flag)(?:$|_)|(?:Id|Url|Uri|Path|File|Dir|Host|Name|Count|Limit|Max|Min|Ttl|Type|Region|Timeout|Length|Size|Usage|Tokens|Arn|Vendor|Kind|Status|Endpoint)$`)
 	envReadRe    = regexp.MustCompile(`^\s*(?:(?:const|let|var|export)\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\], .|"']+)?\s*(?::=|=)\s*(?:os\.environ(?:\.get)?\s*[\[(]\s*["']([^"']+)["']|os\.getenv\s*\(\s*["']([^"']+)["']|process\.env\.(\w+)|process\.env\[\s*["']([^"']+)["']\s*\]|os\.Getenv\s*\(\s*"([^"]+)")`)
 	logSinks     = compileByLang(map[source.Language]string{
 		source.Python:     `(?:^|[^.\w])print\s*\(|\b(?:logging|logger|log|LOGGER|_logger|_log)\.(?:debug|info|warning|warn|error|exception|critical|log)\s*\(|\bctx\.(?:info|debug|warning|error)\s*\(`,
@@ -96,14 +98,14 @@ func (r secretLeakRule) Check(f *source.File) []finding.Finding {
 				continue
 			}
 			what := ""
-			for id := range local {
+			for _, id := range slices.Sorted(maps.Keys(local)) {
 				if source.ContainsIdent(st.Text, id) {
 					what = fmt.Sprintf("the credential %q", id)
 					break
 				}
 			}
 			if what == "" && isLog { // only logging a model-supplied credential is a leak
-				for id := range argSecrets {
+				for _, id := range slices.Sorted(maps.Keys(argSecrets)) {
 					if source.ContainsIdent(st.Text, id) {
 						what = fmt.Sprintf("the credential %q", id)
 						break

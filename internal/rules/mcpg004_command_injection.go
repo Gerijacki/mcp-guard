@@ -91,6 +91,24 @@ func (r commandInjectionRule) Check(f *source.File) []finding.Finding {
 	return r.CheckTools(f, taintBodies(f))
 }
 
+// hasLiteralHead reports whether expr is a list that starts with a string literal.
+func hasLiteralHead(expr string, lang source.Language) bool {
+	expr = strings.TrimSpace(expr)
+	if !strings.HasPrefix(expr, "[") {
+		return false
+	}
+	h := strings.TrimSpace(firstElement(expr, lang))
+	return h != "" && (h[0] == '"' || h[0] == '\'')
+}
+
+// literalArgv returns the variable that stmt assigns such a list to, or "".
+func literalArgv(stmt string, lang source.Language) string {
+	if a, ok := parseAssign(stmt); ok && len(a.ids) == 1 && hasLiteralHead(a.rhs, lang) {
+		return a.ids[0]
+	}
+	return ""
+}
+
 // CheckTools runs the rule on the given tools (the file's tools plus helper views).
 func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []finding.Finding {
 	sinks := cmdSinks[f.Language]
@@ -108,11 +126,12 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 		escaped := scriptEscapeRe.MatchString(code) || scriptEscapeRe.MatchString(strings.Join(t.Guards, "\n"))
 		validated := map[string]bool{}   // tainted names that went through a membership test
 		literalHead := map[string]bool{} // lists whose first element is a literal program: ["git", ...]
+		for _, p := range t.LiteralArgv {
+			literalHead[p] = true
+		}
 		walkTaint(f, t, quoteRe, func(st source.Stmt, taint *taintSet) {
-			if a, ok := parseAssign(st.Text); ok && len(a.ids) == 1 && strings.HasPrefix(strings.TrimSpace(a.rhs), "[") {
-				if h := strings.TrimSpace(firstElement(a.rhs, f.Language)); h != "" && (h[0] == '"' || h[0] == '\'') {
-					literalHead[a.ids[0]] = true
-				}
+			if id := literalArgv(st.Text, f.Language); id != "" {
+				literalHead[id] = true
 			}
 			if commandMembershipRe.MatchString(st.Text) {
 				for _, id := range taint.order {
@@ -151,7 +170,7 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 					callArgsList := callArgs(st.Text, open, f.Language)
 					if s.argIndex < len(callArgsList) {
 						head := strings.TrimSpace(firstElement(callArgsList[s.argIndex], f.Language))
-						if literalHead[head] {
+						if literalHead[strings.TrimLeft(head, "*.")] { // *cmd and ...cmd
 							continue
 						}
 						p = taint.find(head)

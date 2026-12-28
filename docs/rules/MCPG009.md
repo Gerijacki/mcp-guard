@@ -32,3 +32,9 @@ Better still, build the URL from a constant base and pass the model's value only
 ## How it is detected
 
 A tainted parameter reaches the URL argument of `requests`/`httpx`/`aiohttp`/`urllib` calls, `fetch`/`axios`/`got`/`undici`, or Go's `http.Get`/`http.NewRequest`. When the URL starts with a literal origin (`"https://api.example.com/" + id`) only the authority counts, so the usual "constant host, variable path" is not reported. A handler that mentions an allowlist, a private-address check or an SSRF helper is skipped.
+
+## Not reported
+
+- Links that the called API returned: pagination (`body.next`) and `*_api_url` fields.
+- `client.get(key)` on a client created by a cache or database library.
+- A fixed-host URL passed to a helper, or extended with `url = add_…(url, value)`.
