@@ -47,3 +47,28 @@ func TestUnsupportedLanguageIsReported(t *testing.T) {
 		}
 	}
 }
+
+// A handler registered in another file, calling into an imported package.
+func TestGoHandlerAndImportedPackage(t *testing.T) {
+	files := map[string]string{
+		"internal/tools/query.go": "package tools\n\nimport (\n\t\"context\"\n\n\t\"example.com/x/internal/database\"\n\t\"github.com/mark3labs/mcp-go/mcp\"\n)\n\ntype Q struct{ db *database.DB }\n\nfunc (q *Q) Describe(_ context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {\n\tname := mcp.ParseString(request, \"table\", \"\")\n\treturn q.db.Schema(name)\n}\n",
+		"internal/database/db.go": "package database\n\nimport \"fmt\"\n\nfunc (d *DB) Schema(table string) (any, error) {\n\tquery := fmt.Sprintf(\"PRAGMA table_info(%s)\", table)\n\treturn d.conn.Query(query)\n}\n",
+	}
+	dir := t.TempDir()
+	for name, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := Scan(Options{Root: dir, Rules: rules.Builtin()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Findings) != 1 || res.Findings[0].RuleID != "MCPG005" {
+		t.Errorf("findings = %v", res.Findings)
+	}
+}

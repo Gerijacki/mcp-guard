@@ -142,6 +142,9 @@ func urlHostTainted(arg string, taint *taintSet) string {
 	if constTableRe.MatchString(arg) {
 		return "" // SOURCE_URLS[key]: a lookup in a fixed table is an allowlist
 	}
+	if host, ok := sprintfHost(arg); ok {
+		return taint.find(host)
+	}
 	if m := literalOriginRe.FindStringSubmatch(arg); m != nil {
 		authority := m[1]
 		switch {
@@ -238,7 +241,7 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) {
 		return false
 	}
-	if !urlBuildRe.MatchString(r) {
+	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) {
 		return true
 	}
 	return urlHostTainted(r, taint) != ""

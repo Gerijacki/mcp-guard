@@ -88,8 +88,18 @@ cases:
     files:
       - "internal/mcp/tools_fileops.go"
       - "internal/mcp/tools_generate_skill.go"
-    status: missed
-    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+    status: detected
+    match:
+      # The read that precedes the unconfined write in edit_file.
+      file: "internal/mcp/tools_fileops.go"
+      tool: "handleEditFile"
+    unrelated:
+      # A false positive, not the flaw: os.Stat right after a containment check.
+      - file: "internal/mcp/tools_fileops.go"
+        tool: "handleEditFile (via resolveFilePath)"
+      # Path lookup while resolving, not the write the advisory reports.
+      - file: "internal/mcp/tools_fileops.go"
+        tool: "handleEditFile (via resolveFilePath) → worktreeRootedPath"
   - advisory: GHSA-4rj4-rcrq-gr92
     repo: achiya-automation/safari-mcp
     commit: 7427c85f8c2ab7b58cec4133d43cdf8566c7ce8d
@@ -471,15 +481,17 @@ cases:
     why: "holdout case: not analyzed, so that it can measure how improvements generalize"
   - advisory: GHSA-q433-mp6c-8v4f
     repo: StacklokLabs/sqlite-mcp
-    commit: 51aad11820a50ba0a68a15eba73dd922e89bf394
+    commit: 19b52a4ba429b02e2eeef9e240f3c3780d6df35d
     language: go
     rule: MCPG005
     summary: "sqlite-mcp: Read-only mode bypass via statement chaining and SQL injection in describe_table"
     files:
       - "internal/database/db.go"
       - "internal/tools/query.go"
-    status: missed
-    why: "not analyzed yet"
+    status: detected
+    match:
+      file: "internal/database/db.go"
+      tool: "handleDescribeTable (via GetTableSchema)"
   - advisory: GHSA-2m9m-6cr5-9x25
     repo: ConnorBritain/mssql-mcp-core
     commit: 40b30377b40802ad295bece9728911c45f9d5c63
