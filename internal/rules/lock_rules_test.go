@@ -178,10 +178,10 @@ func TestURLHostAnalysis(t *testing.T) {
 		}
 	}
 	// A variable built from a constant host does not carry the taint of its path part.
-	if ssrfPropagates("`${BASE}/alerts/${path}`", taint) {
+	if ssrfPropagates("", "`${BASE}/alerts/${path}`", taint) {
 		t.Error("constant host + tainted path must not taint the variable")
 	}
-	if !ssrfPropagates(`host + "/x"`, taint) || !ssrfPropagates(`normalize(url)`, taint) {
+	if !ssrfPropagates("", `host + "/x"`, taint) || !ssrfPropagates("", `normalize(url)`, taint) {
 		t.Error("tainted host, and non-URL expressions, keep propagating")
 	}
 }

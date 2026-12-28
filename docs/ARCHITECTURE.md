@@ -59,7 +59,7 @@ type Tool struct {
 | SDK / framework | Recognized patterns |
 |---|---|
 | Python SDK / FastMCP | `@x.tool(...)` (and bare `@tool`) decorators, `@x.resource(...)`, `@x.prompt()`, `x.add_tool(fn, ...)`, `Tool.from_function(fn)`, low-level `@server.call_tool()` and `Server(on_call_tool=..., on_read_resource=..., on_get_prompt=...)` (dispatchers), and `types.Tool(name=..., description=...)` |
-| TypeScript SDK | `server.tool(name, [desc], [schema], handler)`, `server.registerTool(name, config, handler)`, the `resource`/`prompt` variants, `setRequestHandler(CallToolRequestSchema | "tools/call" | "resources/read" | "prompts/get", ...)`, the Claude Agent SDK's `tool(name, desc, schema, handler)`, `{ name, description, inputSchema }` objects, fastmcp's `addTool({ ..., execute })` |
+| TypeScript SDK | `server.tool(name, [desc], [schema], handler)`, `server.registerTool(name, config, handler)`, the `resource`/`prompt` variants, `setRequestHandler(CallToolRequestSchema | "tools/call" | "resources/read" | "prompts/get", ...)`, the Claude Agent SDK's `tool(name, desc, schema, handler)`, `{ name, description, inputSchema }` objects, fastmcp's `addTool({ ..., execute })`, and object-keyed `name: tool({ ..., execute })` or `name: xxxTool({...})` in files that import an MCP package (not the Vercel AI SDK) |
 | mark3labs/mcp-go | `mcp.NewTool(...)` with `WithDescription`/`WithString`/`With*HintAnnotation`, `s.AddTool(tool, handler)`, `AddPrompt`, `AddResource` with inline or named handlers |
 | Official Go SDK | `mcp.AddTool(server, &mcp.Tool{Name, Description}, handler)` |
 

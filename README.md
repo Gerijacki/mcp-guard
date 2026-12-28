@@ -125,7 +125,7 @@ Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](do
 | Language | Recognized |
 |---|---|
 | Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()` / `mcp.tool()(fn)`, low-level `@server.call_tool()`, SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()` |
-| TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)` and SDK v2 `setRequestHandler("tools/call")`, `{ name, description, inputSchema }` definitions; Claude Agent SDK `tool()`; `fastmcp`: `server.addTool({ ... })` |
+| TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)` and SDK v2 `setRequestHandler("tools/call")`, `{ name, description, inputSchema }` definitions; Claude Agent SDK `tool()`; `name: tool({ execute })` objects, such as `@supabase/mcp-utils`; `fastmcp`: `server.addTool({ ... })` |
 | Go | [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) (`mcp.NewTool`, `s.AddTool`, `AddPrompt`, `AddResource`) and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) (`mcp.AddTool`, `&mcp.Tool{}`) |
 | Client configs | Claude Desktop, Claude Code (`.mcp.json`), VS Code, Cursor, Windsurf, Cline, Zed: any JSON/JSONC with an `mcpServers`/`servers` map; Codex `config.toml` (`[mcp_servers.*]`); Continue-style YAML |
 

@@ -462,6 +462,13 @@ repos:
     - name: supabase-community/supabase-mcp
       commit: 4cc6660f656673eb83f3b80b0c3ae7030b3d2772
       expect:
-        tools: 1
+        tools: 25
         configs: 0
-        findings: {}
+        findings:
+            MCPG002: 1
+      labels:
+        - rule: MCPG002
+          file: packages/mcp-server-postgrest/src/server.ts
+          tool: postgrestRequest
+          label: tp
+          note: the tool returns database rows from PostgREST to the model as they are

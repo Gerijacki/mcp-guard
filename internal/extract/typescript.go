@@ -20,6 +20,12 @@ var (
 	// import { tool } from "@anthropic-ai/claude-agent-sdk"
 	tsAgentSDKRe  = regexp.MustCompile(`import\s*\{([^}]*)\}\s*from\s*["']@anthropic-ai/claude-agent-sdk["']`)
 	tsAgentToolRe = regexp.MustCompile(`(?:^|,)\s*tool(?:\s+as\s+([A-Za-z_$][\w$]*))?\s*(?:,|$)`)
+	// name: tool({ ..., execute }), or a wrapper such as injectableTool: MCP servers that keep
+	// their tools in an object. Only in files that import an MCP package, and not the Vercel
+	// AI SDK, whose tool() has the same shape.
+	tsKeyedToolRe = regexp.MustCompile(`([A-Za-z_$][\w$]*)\s*:\s*(?:tool|[a-z][\w$]*Tool)\s*\(\s*\{`)
+	tsMCPImportRe = regexp.MustCompile(`\bfrom\s*["'](?:@modelcontextprotocol/|@supabase/mcp-utils)`)
+	tsAISDKRe     = regexp.MustCompile(`\bfrom\s*["']ai["']`)
 	// { name: "x", description: "...", inputSchema: {...} } objects (list_tools style)
 	tsNameKeyRe  = regexp.MustCompile(`\bname\s*:\s*`)
 	tsDescribeRe = regexp.MustCompile(`\.describe\s*\(`)
@@ -104,27 +110,27 @@ func extractTypeScript(f *source.File) []source.Tool {
 		if close < 0 {
 			continue
 		}
-		obj := s[open : close+1]
-		name, _, ok := keyString(obj, "name", source.TypeScript)
+		name, _, ok := keyString(s[open:close+1], "name", source.TypeScript)
 		if !ok || hasTool(tools, name) {
 			continue
 		}
-		t := source.Tool{Name: name, Line: f.LineAt(m[0]), Annotations: parseHints(obj), ParamDescriptions: allStrings(obj, tsDescribeRe, source.TypeScript)}
-		if d, off, ok := keyString(obj, "description", source.TypeScript); ok {
-			t.Description, t.DescriptionLine = d, f.LineAt(open+off)
-		}
-		t.DescriptionDynamic = t.Description == "" && hasKey(obj, "description")
-		if loc := tsExecuteRe.FindStringIndex(obj); loc != nil {
-			start := open + loc[1]
-			if obj[loc[1]-1] == '(' {
-				start-- // method shorthand: execute(args) { ... }
+		tools = append(tools, tsObjectTool(f, name, m[0], open, close))
+	}
+
+	if tsMCPImportRe.MatchString(s) && !tsAISDKRe.MatchString(s) {
+		for _, m := range tsKeyedToolRe.FindAllStringSubmatchIndex(f.Skeleton(), -1) {
+			open := m[1] - 1
+			close := source.MatchClose(s, open, source.TypeScript)
+			if close < 0 || !tsExecuteRe.MatchString(s[open:close]) {
+				continue
 			}
-			if params, from, to, ok := tsHandler(f, start, close); ok {
-				t.Params = params
-				f.SetBody(&t, from, to)
+			if name := s[m[2]:m[3]]; !hasTool(tools, name) {
+				t := tsObjectTool(f, name, m[0], open, close)
+				// The description often comes from a spread definition object.
+				t.DescriptionDynamic = t.Description == ""
+				tools = append(tools, t)
 			}
 		}
-		tools = append(tools, t)
 	}
 
 	skeleton := f.Skeleton()
@@ -191,6 +197,28 @@ func extractTypeScript(f *source.File) []source.Tool {
 		tools = append(tools, t)
 	}
 	return tools
+}
+
+// tsObjectTool reads a tool declared as an object with an execute member: the object spans
+// s[open:close+1] and the declaration starts at offset at.
+func tsObjectTool(f *source.File, name string, at, open, close int) source.Tool {
+	obj := f.Code()[open : close+1]
+	t := source.Tool{Name: name, Line: f.LineAt(at), Annotations: parseHints(obj), ParamDescriptions: allStrings(obj, tsDescribeRe, source.TypeScript)}
+	if d, off, ok := keyString(obj, "description", source.TypeScript); ok {
+		t.Description, t.DescriptionLine = d, f.LineAt(open+off)
+	}
+	t.DescriptionDynamic = t.Description == "" && hasKey(obj, "description")
+	if loc := tsExecuteRe.FindStringIndex(obj); loc != nil {
+		start := open + loc[1]
+		if obj[loc[1]-1] == '(' {
+			start-- // method shorthand: execute(args) { ... }
+		}
+		if params, from, to, ok := tsHandler(f, start, close); ok {
+			t.Params = params
+			f.SetBody(&t, from, to)
+		}
+	}
+	return t
 }
 
 // tsAgentToolCalls finds calls to the Claude Agent SDK's tool(name, description, schema,

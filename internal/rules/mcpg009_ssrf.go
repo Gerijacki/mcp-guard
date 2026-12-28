@@ -231,9 +231,9 @@ func urlHostPart(expr string) string {
 // ssrfPropagates decides whether an assignment passes taint on for MCPG009. Building a URL
 // from a constant (or untainted) host and a tainted path does not make the result a
 // model-chosen destination; anything else keeps the default behavior.
-func ssrfPropagates(rhs string, taint *taintSet) bool {
+func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	r := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rhs), "await "))
-	if constTableRe.MatchString(r) {
+	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) {
 		return false
 	}
 	if !urlBuildRe.MatchString(r) {
@@ -241,6 +241,10 @@ func ssrfPropagates(rhs string, taint *taintSet) bool {
 	}
 	return urlHostTainted(r, taint) != ""
 }
+
+// urlPartsRe matches taking only what follows the host out of a parsed URL:
+// const { pathname, search } = new URL(x, base), or new URL(x, base).pathname.
+var urlPartsRe = regexp.MustCompile(`\{\s*(?:pathname|search|hash)(?:\s*,\s*(?:pathname|search|hash))*\s*,?\s*\}\s*=\s*new\s+URL\s*\(|=\s*new\s+URL\s*\([^;]*\)\.(?:pathname|search|hash)\s*;?\s*$`)
 
 // constTableRe matches an index into an upper-case constant table: URLS[key], URLS.get(key).
 var constTableRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]{2,}\s*(?:\[|\.get\s*\()`)
