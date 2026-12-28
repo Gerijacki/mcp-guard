@@ -830,9 +830,10 @@ cases:
     files:
       - "src/index.ts"
       - "src/tools/exec_in_pod.ts"
-    status: missed
-    cause: sink-not-modelled
-    why: "the command runs through the Kubernetes Exec API"
+    status: detected
+    match:
+      file: "src/tools/exec_in_pod.ts"
+      tool: "CallToolRequestSchema handler (via execInPod)"
   - advisory: GHSA-gxw4-4fc5-9gr5
     repo: GLips/Figma-Context-MCP
     commit: 5b0d10e76eafafe972dddc40bfb601b50d5953f0
