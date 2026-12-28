@@ -139,7 +139,7 @@ jobs:
           OUTCOME: ${{ steps.example.outcome }}
         run: |
           test "$OUTCOME" = failure || { echo "expected the example scan to fail, got $OUTCOME"; exit 1; }
-          for id in MCPG001 MCPG002 MCPG003 MCPG004 MCPG005 MCPG006 MCPG007 MCPG008 MCPG009 MCPG010 MCPG011 MCPG012 MCPG013 MCPG014 MCPG015 MCPG017; do
+          for id in MCPG001 MCPG002 MCPG003 MCPG004 MCPG005 MCPG006 MCPG007 MCPG008 MCPG009 MCPG010 MCPG011 MCPG012 MCPG013 MCPG014 MCPG015 MCPG017 MCPG018; do
             grep -q "\"ruleId\": \"$id\"" example.sarif || { echo "missing $id in SARIF"; exit 1; }
           done
           echo "all rules that do not need extra input detected (MCPG016 needs --lock)"

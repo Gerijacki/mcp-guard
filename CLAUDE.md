@@ -30,7 +30,7 @@ go test ./internal/report ./internal/extract -update   # refresh golden files af
 - `internal/extract`: one file per language (`python.go`, `typescript.go`, `golang.go`) plus `config.go`. Tool bodies are byte ranges (`BodyFrom`/`BodyTo`), always set via `File.SetBody`.
 - `internal/rules`: `mcpgNNN_*.go` built-ins, `taint.go` (`walkTaint`: in-order statements, assignment propagation, sanitizer kills), `helpers.go` (helper summaries, same-file and cross-file), `extend.go` (`extend:` config), `custom.go` (YAML rules).
 - `internal/scanner`: the 3-phase pipeline, `index.go` (cross-file function index), `suppress.go` (comment-only suppressions). Anything that depends on scheduling must be decided on sorted input: results must not change with `--workers`.
-- Rule IDs `MCPG001`–`MCPG017` are public API (SARIF, suppressions, configs). Never renumber them.
+- Rule IDs `MCPG001`–`MCPG018` are public API (SARIF, suppressions, configs). Never renumber them.
 
 ## Conventions
 

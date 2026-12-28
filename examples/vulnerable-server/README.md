@@ -21,6 +21,7 @@
 | `post_message` | `verify=False` | MCPG014 |
 | `proxy.py: list_repos` (registered twice) | The second registration silently shadows the first | MCPG017 |
 | `proxy.py: list_repos` | Forwards the client's `Authorization` header to GitHub | MCPG015 |
+| `bridge.ts` | Local HTTP transport with no `Origin`/`Host` check | MCPG018 |
 
 ```sh
 mcp-guard scan examples/vulnerable-server
