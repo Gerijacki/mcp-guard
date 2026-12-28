@@ -39,9 +39,9 @@ Dev set: 20 of 35 (57%). Held out: 3 of 29 (10%).
 | Cause | Meaning | Cases |
 |---|---|---|
 | `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 6 |
-| `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 3 |
-| `sink-not-modelled` | the dangerous operation is one no rule knows | 3 |
+| `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 4 |
 | `entry-not-found` | the tool or handler that receives the input is not recognised | 2 |
+| `sink-not-modelled` | the dangerous operation is one no rule knows | 2 |
 | `not-exploitable` | the input cannot carry an attack at this commit | 1 |
 
 ## Precision by rule
@@ -94,7 +94,7 @@ Held-out misses are not listed: nobody reads them, so that they stay a fair test
 
 | Advisory | Repository | Rule | Cause |
 |---|---|---|---|
-| [GHSA-4rj4-rcrq-gr92](https://github.com/advisories/GHSA-4rj4-rcrq-gr92) | achiya-automation/safari-mcp | MCPG004 | `sink-not-modelled` |
+| [GHSA-4rj4-rcrq-gr92](https://github.com/advisories/GHSA-4rj4-rcrq-gr92) | achiya-automation/safari-mcp | MCPG004 | `flawed-guard` |
 | [GHSA-5m6c-38r8-5w76](https://github.com/advisories/GHSA-5m6c-38r8-5w76) | dagucloud/dagu | MCPG001 | `flow-not-followed` |
 | [GHSA-vvr2-h2jp-838m](https://github.com/advisories/GHSA-vvr2-h2jp-838m) | vitali87/code-graph-rag | MCPG001 | `entry-not-found` |
 | [GHSA-49mq-fc6q-3h46](https://github.com/advisories/GHSA-49mq-fc6q-3h46) | ooples/token-optimizer-mcp | MCPG004 | `flow-not-followed` |
