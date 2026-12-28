@@ -86,7 +86,7 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 ### Known limitations (by design, for now)
 
 - **Name-based resolution:** helpers are matched by name, not by import graph or types. Ambiguous names are skipped, which favors precision over recall. Methods called through other receivers, aliases of local helpers (`from x import f as g`) and dynamic dispatch are not followed. Sink aliases are only resolved for the standard modules listed in `imports.go`.
-- **Flow-insensitive to branches:** a check in one `if` branch counts for the whole handler (favoring fewer false positives).
+- **Flow-insensitive to branches:** a check in one `if` branch counts after it (favoring fewer false positives). For MCPG001 and MCPG009 a check covers only the values it names and those derived from the same parameter; fields destructured from a parameter object are independent. A check in the caller, or one that names no value from the model, still covers the whole handler.
 - **Heuristic parsing:** unusual formatting can make extraction miss a tool. JavaScript regular expression literals are told apart from division by what precedes them.
 - **Methods on objects:** `object.method(...)` is followed only when the file says which class the object is (`x = Repo()`, `this.repo = new Repo()`, a typed field or parameter) and that class and method are unique. Factories, injected untyped objects and inheritance are not followed.
 - **No cross-file config for MCPG008:** auth configured in another module is not seen.

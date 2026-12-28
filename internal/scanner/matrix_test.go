@@ -321,3 +321,40 @@ func TestDetectionMatrix(t *testing.T) {
 	compare("matrixGaps", gaps, matrixGaps)
 	compare("matrixNoise", noise, matrixNoise)
 }
+
+// A check protects the value it checks, and what that value is derived from. It says nothing
+// about the other parameters of the same handler.
+func TestChecksArePerValue(t *testing.T) {
+	ts := func(body string) string {
+		return tsHeader + "\nserver.tool(\"run_tool\", \"Run\", { input: z.string(), other: z.string() }, async ({ input, other }) => {\n" + indent(body, "  ") + "\n});\n"
+	}
+	py := func(body string) string {
+		return pyHeader + "\n@mcp.tool()\ndef run_tool(input: str, other: str):\n" + indent(body, "    ") + "\n"
+	}
+	for _, tc := range []struct {
+		name, file, code, rule string
+		want                   bool
+	}{
+		{"ssrf other value checked", "a.ts", ts("validateUrl(other);\nreturn fetch(input);"), "MCPG009", true},
+		{"ssrf sink before check", "a.ts", ts("const r = await fetch(input);\nvalidateUrl(input);\nreturn r;"), "MCPG009", true},
+		{"ssrf same value checked", "a.ts", ts("validateUrl(input);\nreturn fetch(input);"), "MCPG009", false},
+		{"ssrf derived value checked", "a.ts", ts("const parsed = new URL(input);\nif (!ALLOWED_HOSTS.has(parsed.hostname)) throw new Error();\nreturn fetch(input);"), "MCPG009", false},
+		{"ssrf source checked, derived used", "a.ts", ts("validateUrl(input);\nconst target = input.trim();\nreturn fetch(target);"), "MCPG009", false},
+		{"file other value checked", "a.py", py("validate_path(other)\nreturn open(input).read()"), "MCPG001", true},
+		{"file same value checked", "a.py", py("validate_path(input)\nreturn open(input).read()"), "MCPG001", false},
+		{"file check in a loop over roots", "a.py", py("for root in ALLOWED_DIRS:\n    if input.startswith(root):\n        return open(input).read()"), "MCPG001", false},
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.code), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		res, err := Scan(Options{Root: dir, Rules: rules.Builtin()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := slices.ContainsFunc(res.Findings, func(f finding.Finding) bool { return f.RuleID == tc.rule })
+		if got != tc.want {
+			t.Errorf("%s: reported = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

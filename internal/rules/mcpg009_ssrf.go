@@ -87,10 +87,12 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		if guardRe.MatchString(f.CodeText(t)) {
+		guard, protected := newValueGuard(f, t, guardRe)
+		if protected {
 			continue
 		}
 		walkTaintWith(f, t, guardRe, ssrfPropagates, func(st source.Stmt, taint *taintSet) {
+			guard.apply(st.Text, taint)
 			for _, s := range sinks {
 				loc := s.re.FindStringIndex(st.Text)
 				if loc == nil {

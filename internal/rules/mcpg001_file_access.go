@@ -77,7 +77,8 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 	var out []finding.Finding
 	for _, t := range tools {
 		code := f.CodeText(t)
-		if guardRe.MatchString(code) {
+		guard, protected := newValueGuard(f, t, guardRe)
+		if protected {
 			continue
 		}
 		normalized := pathNormalizeRe.MatchString(code) || (f.Language == source.TypeScript && tsJoinRe.MatchString(code))
@@ -86,6 +87,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 			if guarded {
 				return
 			}
+			guard.apply(st.Text, taint)
 			if normalized && pathPrefixRe.MatchString(st.Text) && taint.find(st.Text) != "" {
 				guarded = true
 				return
@@ -95,7 +97,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 			if isRead && f.Language == source.Python && pyWriteModeRe.MatchString(st.Text) {
 				isWrite, isRead = true, false
 			}
-			if (!isWrite && !isRead) || sanitizeRe.MatchString(st.Text) {
+			if (!isWrite && !isRead) || sanitizeRe.MatchString(st.Text) || guard.covers(st.Text) {
 				return
 			}
 			p := taint.find(st.Text)
