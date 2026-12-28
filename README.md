@@ -129,7 +129,7 @@ Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](do
 | Go | [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) (`mcp.NewTool`, `s.AddTool`, `AddPrompt`, `AddResource`) and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) (`mcp.AddTool`, `&mcp.Tool{}`) |
 | Client configs | Claude Desktop, Claude Code (`.mcp.json`), VS Code, Cursor, Windsurf, Cline, Zed: any JSON/JSONC with an `mcpServers`/`servers` map; Codex `config.toml` (`[mcp_servers.*]`); Continue-style YAML |
 
-Sinks are recognized through import aliases (`from subprocess import run`, `import { exec as run }`, `promisify(exec)`).
+Sinks are recognized through import aliases (`from subprocess import run`, `import { exec as run }`, `promisify(exec)`). Scripts without an extension are analyzed when their `#!` line names Python, Node, Bun or Deno. PHP, Java, Kotlin, C#, Rust, Ruby and Swift are not analyzed: a scan that finds files of these languages using an MCP SDK says so in a warning.
 
 Helper functions are followed too: when a tool passes a model-controlled value to a function, even one defined in another file, the rules analyze that function with the value tainted and report at the real sink.
 

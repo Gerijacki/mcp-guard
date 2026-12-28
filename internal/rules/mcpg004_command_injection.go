@@ -18,6 +18,7 @@ const (
 	sinkShell   sinkKind = iota // parsed by a shell: metacharacters (;, |, $()) inject commands
 	sinkCode                    // evaluated as code (eval/exec/new Function)
 	sinkProgram                 // chooses which program runs (no shell, but still arbitrary execution)
+	sinkScript                  // script text given to osascript -e
 )
 
 type cmdSink struct {
@@ -33,6 +34,7 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(`), requires: regexp.MustCompile(`\bshell\s*=\s*True\b`), kind: sinkShell},
 		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(|\basyncio\.create_subprocess_exec\s*\(`), requires: pyArgvShellRe, kind: sinkShell},
 		{re: regexp.MustCompile(`(?:^|[^.\w])(?:eval|exec)\s*\(`), kind: sinkCode},
+		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(|\basyncio\.create_subprocess_exec\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(|\basyncio\.create_subprocess_exec\s*\(|\bos\.exec[lv]p?e?\s*\(|\bos\.spawn[lv]p?e?\s*\(`), kind: sinkProgram},
 	},
 	source.TypeScript: {
@@ -40,12 +42,14 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), requires: regexp.MustCompile(`\bshell\s*:\s*(?:true|['"])`), kind: sinkShell},
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), requires: tsArgvShellRe, kind: sinkShell},
 		{re: regexp.MustCompile(`(?:^|[^.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bvm\.run\w*\s*\(`), kind: sinkCode},
+		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync|execa|execaSync)\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), kind: sinkProgram},
 		{re: regexp.MustCompile(`\bBun\.spawn(?:Sync)?\s*\(`), kind: sinkProgram},
 	},
 	source.Go: {
 		{re: regexp.MustCompile(`\bexec\.Command\s*\(`), requires: goShellRe, kind: sinkShell},
 		{re: regexp.MustCompile(`\bexec\.CommandContext\s*\(`), requires: goShellRe, kind: sinkShell},
+		{re: regexp.MustCompile(`\bexec\.Command(?:Context)?\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\bexec\.Command\s*\(`), kind: sinkProgram, argIndex: 0},
 		{re: regexp.MustCompile(`\bexec\.CommandContext\s*\(`), kind: sinkProgram, argIndex: 1},
 	},
@@ -99,7 +103,9 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		allowlisted := commandAllowlistRe.MatchString(f.CodeText(t))
+		code := f.CodeText(t)
+		allowlisted := commandAllowlistRe.MatchString(code)
+		escaped := scriptEscapeRe.MatchString(code) || scriptEscapeRe.MatchString(strings.Join(t.Guards, "\n"))
 		validated := map[string]bool{}   // tainted names that went through a membership test
 		literalHead := map[string]bool{} // lists whose first element is a literal program: ["git", ...]
 		walkTaint(f, t, quoteRe, func(st source.Stmt, taint *taintSet) {
@@ -128,6 +134,15 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 						return
 					}
 					p = taint.find(args)
+				case sinkScript:
+					if escaped {
+						continue
+					}
+					for _, script := range scriptArgs(callArgs(st.Text, loc[1]-1, f.Language), f.Language) {
+						if p = taint.find(script); p != "" {
+							break
+						}
+					}
 				case sinkProgram:
 					if allowlisted {
 						continue
@@ -154,6 +169,8 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 					msg = fmt.Sprintf("%s %q interpolates model-controlled %q into a shell command (command injection).", t.Noun(), t.Name, p)
 				case sinkCode:
 					msg = fmt.Sprintf("%s %q evaluates model-controlled %q as code (code injection).", t.Noun(), t.Name, p)
+				case sinkScript:
+					msg = fmt.Sprintf("%s %q puts model-controlled %q into the AppleScript run by osascript (code injection).", t.Noun(), t.Name, p)
 				case sinkProgram:
 					sev = finding.High
 					msg = fmt.Sprintf("%s %q lets the model choose the program to execute via %q without an allowlist.", t.Noun(), t.Name, p)

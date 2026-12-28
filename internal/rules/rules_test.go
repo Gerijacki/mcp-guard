@@ -28,6 +28,8 @@ var wantCounts = map[string]int{
 	"MCPG003/vulnerable/server.ts":                  2,
 	"MCPG003/vulnerable/server.go":                  1,
 	"MCPG003/vulnerable/prod.env":                   1,
+	"MCPG004/vulnerable/osascript.ts":               1,
+	"MCPG004/vulnerable/osascript.py":               1,
 	"MCPG004/vulnerable/shell.py":                   3,
 	"MCPG004/vulnerable/shell.ts":                   1,
 	"MCPG004/vulnerable/shell.go":                   1,

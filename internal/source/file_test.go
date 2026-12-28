@@ -112,3 +112,21 @@ func TestMatchCloseAndSplitArgs(t *testing.T) {
 		t.Error("Indent")
 	}
 }
+
+func TestShebangLanguage(t *testing.T) {
+	for head, want := range map[string]Language{
+		"#!/usr/bin/env python3\nimport os":   Python,
+		"#!/usr/bin/python3.12\r\n":           Python,
+		"#!/usr/bin/env -S uv run --script\n": Python,
+		"#!/usr/bin/env node\n":               TypeScript,
+		"#! /usr/bin/env -S NODE_ENV=x bun\n": TypeScript,
+		"#!/bin/sh\n":                         Unknown,
+		"#!/home/node/bin/bash\n":             Unknown,
+		"# python\n":                          Unknown,
+		"":                                    Unknown,
+	} {
+		if got := ShebangLanguage([]byte(head)); got != want {
+			t.Errorf("ShebangLanguage(%q) = %q, want %q", head, got, want)
+		}
+	}
+}
