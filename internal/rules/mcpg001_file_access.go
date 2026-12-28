@@ -29,11 +29,14 @@ var (
 	// A prefix check only confines paths when the value was normalized first (resolve/realpath/
 	// Clean); "/srv/data/../../etc/passwd".startswith("/srv/data") is true.
 	pathPrefixRe    = regexp.MustCompile(`\.startswith\s*\(|\.startsWith\s*\(|\bstrings\.HasPrefix\s*\(`)
-	pathNormalizeRe = regexp.MustCompile(`\.resolve\s*\(|\brealpath\s*\(|\babspath\s*\(|\bnormpath\s*\(|\bpath\.resolve\s*\(|\bpath\.normalize\s*\(|\bfilepath\.(?:Clean|Abs|EvalSymlinks)\s*\(|\brealpathSync\s*\(|\.canonicalize\s*\(`)
+	pathNormalizeRe = regexp.MustCompile(`\.resolve\s*\(|\brealpath\s*\(|\babspath\s*\(|\bnormpath\s*\(|\bpath\.resolve\s*\(|\bpath\.normalize\s*\(|\bfilepath\.(?:Clean|Abs|EvalSymlinks|Join)\s*\(|\brealpathSync\s*\(|\.canonicalize\s*\(`)
 	// Idioms that reduce a value to a single, harmless path component or a rooted clean path.
 	pathSanitizeRe = regexp.MustCompile(`\bbasename\s*\(|\bfilepath\.Base\s*\(|\bPurePath\s*\([^)]*\)\.name\b|\bPath\s*\([^)]*\)\.name\b|\bpath\.parse\s*\([^)]*\)\.base\b|(?:filepath|path)\.(?:Clean|normalize)\s*\(\s*["'/]+\s*(?:\+|["'])`)
 	pathGuardRe    = regexp.MustCompile(`(?i)is_relative_to|commonpath|path\.relative\s*\(|filepath\.IsLocal|filepath\.Rel\s*\(|OpenRoot|OpenInRoot|securejoin|safe_join|secure_filename|sanitize_?(?:file)?_?path|is_?within|is_?inside|is_?sub_?path|ensure_?within|assert_?(?:within|inside)|validate_?path|resolve_?safe|safe_?path|allowed_?(?:dirs?|directories|roots?|paths?)|ALLOWED_(?:DIRS?|DIRECTORIES|ROOTS?|PATHS?)`)
 )
+
+// Node's path.join also collapses "..". Python's os.path.join does not.
+var tsJoinRe = regexp.MustCompile(`\bpath\.(?:posix\.|win32\.)?join\s*\(`)
 
 // pathCleanRe: an assignment whose right-hand side matches it no longer carries taint.
 var pathCleanRe = regexp.MustCompile(pathGuardRe.String() + "|" + pathSanitizeRe.String())
@@ -77,7 +80,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 		if guardRe.MatchString(code) {
 			continue
 		}
-		normalized := pathNormalizeRe.MatchString(code)
+		normalized := pathNormalizeRe.MatchString(code) || (f.Language == source.TypeScript && tsJoinRe.MatchString(code))
 		guarded := false
 		walkTaint(f, t, cleanRe, func(st source.Stmt, taint *taintSet) {
 			if guarded {
