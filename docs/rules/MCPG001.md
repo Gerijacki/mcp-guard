@@ -51,6 +51,7 @@ Details that keep it precise:
 
 - The evidence is looked up in the handler's code only: a comment or docstring saying "validates the path" does not count.
 - A `startswith` / `startsWith` / `HasPrefix` check only counts when the value was normalized first (`resolve`, `realpath`, `abspath`, `filepath.Clean`…) and the check mentions the tainted value: `"/srv/data/../../etc/passwd".startswith("/srv/data")` is true.
+- Some Python libraries write through methods with common names: `save` (openpyxl, python-docx, python-pptx, Pillow), `savefig`, `to_csv`/`to_excel`/`to_parquet` (matplotlib, pandas), and GitPython's `Repo.init` and `index.add`/`index.remove`. They count only in a file that imports the library, and only for the argument that names the destination.
 - Idioms that reduce a value to a harmless component are sanitizers: `os.path.basename`, `Path(p).name`, `filepath.Base`, `secure_filename`, `filepath.Clean("/" + p)`.
 - A clean reassignment (`path = "/srv/default.txt"`) at the top level of the handler clears the taint.
 - When the tool hands the value to a helper function (same file, or another file when the call is unambiguous), the helper is analyzed with that value tainted and the finding is reported at the real sink (`tool (via helper)`). Checks done in the caller protect the helper.

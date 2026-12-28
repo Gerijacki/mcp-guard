@@ -720,9 +720,10 @@ cases:
     summary: "excel-mcp-server has a Path Traversal issue"
     files:
       - "src/excel_mcp/server.py"
-    status: missed
-    cause: sink-not-modelled
-    why: "the file is written by openpyxl's Workbook.save"
+    status: detected
+    match:
+      file: "src/excel_mcp/workbook.py"
+      tool: "create_workbook (via create_workbook)"
   - advisory: GHSA-wx4p-jr66-jfp9
     repo: Nor2-io/heim-mcp
     commit: 3c08b7234b902b467adb7e888a5119104401a44c
@@ -793,8 +794,8 @@ cases:
     files:
       - "src/git/src/mcp_server_git/server.py"
     status: missed
-    cause: sink-not-modelled
-    why: "GitPython's index.add takes paths outside the repository"
+    cause: flow-not-followed
+    why: "a check of repo_path in the handler is taken to cover the other values passed to the helper"
   - advisory: GHSA-8jx2-rhfh-q928
     repo: Coding-Solo/godot-mcp
     commit: 90b907a472e343eb3807a49cb13f82e4c7b12731
@@ -813,9 +814,13 @@ cases:
     summary: "mcp-server-git's unrestricted git_init tool allows repository creation at arbitrary filesystem locations"
     files:
       - "src/git/src/mcp_server_git/server.py"
-    status: missed
-    cause: sink-not-modelled
-    why: "GitPython's Repo.init creates a repository at any path"
+    status: detected
+    match:
+      file: "src/git/src/mcp_server_git/server.py"
+      tool: "call_tool (via git_init)"
+    unrelated:
+      - file: "src/git/src/mcp_server_git/server.py"
+        tool: "call_tool (via git_add)"
   - advisory: GHSA-wvxp-jp4w-w8wg
     repo: Flux159/mcp-server-kubernetes
     commit: 25c01dd171ecc07126cb95ccadca2e0ccf56bafb

@@ -35,6 +35,35 @@ var (
 	pathGuardRe    = regexp.MustCompile(`(?i)is_relative_to|commonpath|path\.relative\s*\(|filepath\.IsLocal|filepath\.Rel\s*\(|OpenRoot|OpenInRoot|securejoin|safe_join|secure_filename|sanitize_?(?:file)?_?path|is_?within|is_?inside|is_?sub_?path|ensure_?within|assert_?(?:within|inside)|validate_?path|validate_\w+_path\s*\(|(?-i:validate[A-Z]\w*Path\s*\()|resolve_?safe|safe_?path|allowed_?(?:dirs?|directories|roots?|paths?)|ALLOWED_(?:DIRS?|DIRECTORIES|ROOTS?|PATHS?)`)
 )
 
+// librarySinks are Python libraries whose writing methods have names too common to match on
+// their own (save, add, init): they count only in a file that imports the library, and only
+// for the argument that names the destination.
+var librarySinks = []struct{ imports, call *regexp.Regexp }{
+	{pyImportRe(`openpyxl|docx|pptx|PIL`), regexp.MustCompile(`\.save\s*\(`)},
+	{pyImportRe(`matplotlib|pandas`), regexp.MustCompile(`\.(?:savefig|to_csv|to_excel|to_parquet)\s*\(`)},
+	{pyImportRe(`git`), regexp.MustCompile(`\bRepo\.init\s*\(|\.index\.(?:add|remove)\s*\(`)},
+}
+
+func pyImportRe(modules string) *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^[ \t]*(?:import|from)[ \t]+(?:` + modules + `)\b`)
+}
+
+// librarySinkPaths returns the destination arguments of the library writes in stmt.
+func librarySinkPaths(f *source.File, stmt string) []string {
+	if f.Language != source.Python {
+		return nil
+	}
+	var out []string
+	for _, l := range librarySinks {
+		if loc := l.call.FindStringIndex(stmt); loc != nil && l.imports.MatchString(f.Content) {
+			if args := callArgs(stmt, loc[1]-1, f.Language); len(args) > 0 {
+				out = append(out, args[0])
+			}
+		}
+	}
+	return out
+}
+
 // Node's path.join also collapses "..". Python's os.path.join does not.
 var tsJoinRe = regexp.MustCompile(`\bpath\.(?:posix\.|win32\.)?join\s*\(`)
 
@@ -103,7 +132,13 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 				guarded = true
 				return
 			}
-			isWrite := writes.MatchString(st.Text)
+			library := ""
+			for _, arg := range librarySinkPaths(f, st.Text) {
+				if taint.find(arg) != "" {
+					library = arg
+				}
+			}
+			isWrite := writes.MatchString(st.Text) || library != ""
 			isRead := !isWrite && (reads.MatchString(st.Text) || (r.ext.sinks != nil && r.ext.sinks.MatchString(st.Text)))
 			if isRead && f.Language == source.Python && pyWriteModeRe.MatchString(st.Text) {
 				isWrite, isRead = true, false
@@ -112,6 +147,9 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 				return
 			}
 			p := taint.find(st.Text)
+			if library != "" {
+				p = taint.find(library)
+			}
 			if p == "" {
 				return
 			}
