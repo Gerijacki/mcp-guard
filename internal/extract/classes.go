@@ -93,21 +93,50 @@ func tsTypes(f *source.File) map[string]string {
 	return t
 }
 
-// tsInstanceMethods adds the methods written directly in a class body. They are only called
-// through an object, so their Owner is the class.
-func tsInstanceMethods(f *source.File) {
+// classBody is a class and the offsets of the braces around its body.
+type classBody struct {
+	name      string
+	open, end int
+}
+
+// tsClassBodies returns the classes of f in order of appearance, so that a class written
+// inside another comes after it.
+func tsClassBodies(f *source.File) []classBody {
 	s, skeleton := f.Code(), f.Skeleton()
+	var out []classBody
 	for _, c := range tsClassRe.FindAllStringSubmatchIndex(skeleton, maxFuncs) {
 		open := strings.IndexByte(skeleton[c[1]:], '{')
 		if open < 0 {
 			continue
 		}
 		open += c[1]
-		end := source.MatchClose(s, open, source.TypeScript)
-		if end < 0 {
-			continue
+		if end := source.MatchClose(s, open, source.TypeScript); end >= 0 {
+			out = append(out, classBody{s[c[2]:c[3]], open, end})
 		}
-		class := s[c[2]:c[3]]
+	}
+	return out
+}
+
+// tsToolClasses records the class around each tool and handler, so that the this.method()
+// calls of one registered inside a class are followed.
+func tsToolClasses(f *source.File, classes []classBody) {
+	for _, tools := range [][]source.Tool{f.Tools, f.Handlers} {
+		for i := range tools {
+			for _, c := range classes {
+				if tools[i].HasBody() && tools[i].BodyFrom > c.open && tools[i].BodyFrom < c.end {
+					tools[i].Class = c.name
+				}
+			}
+		}
+	}
+}
+
+// tsInstanceMethods adds the methods written directly in a class body. They are only called
+// through an object, so their Owner is the class.
+func tsInstanceMethods(f *source.File, classes []classBody) {
+	skeleton := f.Skeleton()
+	for _, c := range classes {
+		class, open, end := c.name, c.open, c.end
 		body := skeleton[open+1 : end]
 		depth, seen := 0, 0
 		for _, m := range tsMethodRe.FindAllStringSubmatchIndex(body, maxFuncs) {
