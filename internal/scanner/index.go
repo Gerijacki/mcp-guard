@@ -2,6 +2,7 @@ package scanner
 
 import (
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/rules"
@@ -51,6 +52,9 @@ func key(lang source.Language, name string) string { return string(lang) + "|" +
 // resolve implements rules.Resolver.
 func (ix *index) resolve(from *source.File, name string) (*source.File, source.Func, bool) {
 	defs := ix.byName[key(from.Language, name)]
+	if len(defs) == 0 && from.Language == source.Python {
+		return ix.resolveAlias(from, name)
+	}
 	if len(defs) != 1 || defs[0].f == from {
 		return nil, source.Func{}, false
 	}
@@ -59,6 +63,39 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 		return nil, source.Func{}, false
 	}
 	return e.f, e.fn, true
+}
+
+// resolveAlias follows "from module import original as name" to the one definition of
+// original in a file named after module.
+func (ix *index) resolveAlias(from *source.File, name string) (*source.File, source.Func, bool) {
+	if !strings.Contains(from.Content, " as "+name) {
+		return nil, source.Func{}, false
+	}
+	re := regexp.MustCompile(`(?m)^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(?:\([^)#]*?|[^\n#]*?)\b(\w+)[ \t]+as[ \t]+` + regexp.QuoteMeta(name) + `\b`)
+	m := re.FindStringSubmatch(from.Content)
+	if m == nil {
+		return nil, source.Func{}, false
+	}
+	module := m[1][strings.LastIndex(m[1], ".")+1:]
+	var found []entry
+	for _, e := range ix.byName[key(from.Language, m[2])] {
+		if e.f != from && moduleName(e.f) == module {
+			found = append(found, e)
+		}
+	}
+	if len(found) != 1 {
+		return nil, source.Func{}, false
+	}
+	return found[0].f, found[0].fn, true
+}
+
+// moduleName is the name a file is imported by.
+func moduleName(f *source.File) string {
+	base := strings.TrimSuffix(path.Base(f.Path), path.Ext(f.Path))
+	if base == "__init__" || base == "index" {
+		base = path.Base(path.Dir(f.Path))
+	}
+	return base
 }
 
 // related reports whether from plausibly imports to.
@@ -73,9 +110,6 @@ func related(from, to *source.File) bool {
 		parent := path.Base(path.Dir(dir))
 		return parent != "." && parent != "/" && strings.Contains(from.Content, "/"+parent+"/"+path.Base(dir)+`"`)
 	}
-	base := strings.TrimSuffix(path.Base(to.Path), path.Ext(to.Path))
-	if base == "__init__" || base == "index" {
-		base = path.Base(path.Dir(to.Path))
-	}
+	base := moduleName(to)
 	return base != "" && base != "." && strings.Contains(from.Content, base)
 }

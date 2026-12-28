@@ -99,6 +99,13 @@ var pyShapes = map[string]func(sink string) map[string]string{
 			"server.py":  pyHeader + "from helpers import work\n" + pyHandler("return work(input)"),
 		}
 	},
+	// The tool and the function it wraps share a name, so the import renames the function.
+	"aliased-import": func(s string) map[string]string {
+		return map[string]string{
+			"helpers.py": "import base64, json, os, pickle, subprocess\nfrom urllib.parse import urlparse\nimport requests\n\ndef run_tool(input):\n" + indent(s, "    ") + "\n",
+			"server.py":  pyHeader + "from helpers import run_tool as run_tool_impl\n" + pyHandler("return run_tool_impl(input)"),
+		}
+	},
 	"static-method": func(s string) map[string]string {
 		return map[string]string{"server.py": pyHeader + "\nclass Worker:\n    @staticmethod\n    def work(input):\n" + indent(s, "        ") + "\n" + pyHandler("return Worker.work(input)")}
 	},
