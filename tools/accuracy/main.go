@@ -4,6 +4,8 @@
 //	go run ./tools/accuracy            # pinned commits: exact match required (CI gate)
 //	go run ./tools/accuracy -update    # rewrite expectations from the current results
 //	go run ./tools/accuracy -latest    # default branches: canary for SDK changes
+//	go run ./tools/accuracy -recall    # published advisories (benchmark/recall.yaml)
+//	go run ./tools/accuracy -report    # regenerate the published numbers, offline
 //
 // In -latest mode only a large drop in extracted tools fails the run (it means an SDK
 // changed how tools are registered); finding changes are reported for information.
@@ -105,8 +107,17 @@ func main() {
 	update := flag.Bool("update", false, "rewrite the expectations with the current results")
 	summary := flag.String("summary", os.Getenv("GITHUB_STEP_SUMMARY"), "append a markdown report to this file")
 	recall := flag.Bool("recall", false, "run the recall benchmark over published advisories")
+	report := flag.Bool("report", false, "regenerate docs/detection.md and the README figures from the benchmark files")
 	recallPath := flag.String("recall-corpus", filepath.Join("benchmark", "recall.yaml"), "recall corpus file")
 	flag.Parse()
+
+	if *report {
+		if err := writeReports("."); err != nil {
+			fmt.Fprintln(os.Stderr, "accuracy:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *recall {
 		if err := runRecall(*recallPath, *workdir, *summary); err != nil {

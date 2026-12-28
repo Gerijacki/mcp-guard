@@ -49,6 +49,8 @@ go test ./internal/report ./internal/extract -update   # refresh golden files af
 
 `go run ./tools/accuracy -recall` measures recall on the published advisories in `benchmark/recall.yaml` (same CI job). Cases are split by repository into `dev` and `holdout`: look only at `dev` cases when changing rules, and do not open the code of `holdout` misses. A new hit must be read against the advisory before it is recorded as `detected`.
 
+`docs/detection.md` and the figures in the README are generated: after any change to `benchmark/*.yaml`, run `go run ./tools/accuracy -report` (`TestPublishedDetectionNumbersAreCurrent` fails otherwise). Every missed dev case of the recall benchmark has a `cause:`.
+
 Robustness: `FuzzAnalyze` (CI job `fuzz`) and `TestPathologicalInputs` (skipped with `-short`; CI runs it without `-race`) guard the lexer/extractors against panics and super-linear blowups.
 
 ## CI, release and distribution
