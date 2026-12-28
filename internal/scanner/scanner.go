@@ -5,6 +5,7 @@ package scanner
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -198,6 +199,7 @@ func Scan(opts Options) (*Result, error) {
 
 	var paths []string
 	var total int64
+	unsupported := map[string]int{}
 	walkErr := walk(opts.Root, info, opts, func(p string) {
 		paths = append(paths, p)
 		if fi, err := os.Stat(p); err == nil {
@@ -206,10 +208,15 @@ func Scan(opts Options) (*Result, error) {
 	}, func(p string, err error) {
 		res.Skipped.Unreadable++
 		res.Warnings = append(res.Warnings, fmt.Sprintf("%s: cannot read: %v", filepath.ToSlash(p), err))
+	}, func(p string) {
+		if language := unsupportedLanguage(p, opts.MaxFileSize); language != "" {
+			unsupported[language]++
+		}
 	})
 	if walkErr != nil {
 		return nil, walkErr
 	}
+	res.Warnings = append(res.Warnings, unsupportedWarnings(unsupported)...)
 	crossFile := !opts.NoCrossFile && len(active) > 0 && total <= opts.MaxIndexBytes
 	if !opts.NoCrossFile && total > opts.MaxIndexBytes {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("cross-file analysis skipped: %d MiB of source exceeds the %d MiB limit", total>>20, opts.MaxIndexBytes>>20))
@@ -525,8 +532,9 @@ func crossSafe(g *source.File, active []rules.Rule, calls []rules.CrossCall, res
 }
 
 // walk calls emit for every file to scan. Entries that cannot be read are passed to
-// unreadable and the walk continues; only a failure on the root itself is returned.
-func walk(root string, info fs.FileInfo, opts Options, emit func(string), unreadable func(string, error)) error {
+// unreadable and the walk continues; only a failure on the root itself is returned. Files in
+// a language that is not analyzed are passed to other.
+func walk(root string, info fs.FileInfo, opts Options, emit func(string), unreadable func(string, error), other func(string)) error {
 	send := func(p string) {
 		if opts.Only != nil && !opts.Only[CanonicalPath(p)] {
 			return
@@ -534,6 +542,7 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		emit(p)
 	}
 	if !info.IsDir() {
+		other(root)
 		send(root)
 		return nil
 	}
@@ -560,7 +569,10 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		if !opts.IncludeTests && !opts.Published && isTestFile(d.Name()) {
 			return nil
 		}
-		if source.DetectLanguage(p) == source.Unknown {
+		if source.DetectLanguage(p) == source.Unknown && scriptLanguage(p) == source.Unknown {
+			if opts.Only == nil || opts.Only[CanonicalPath(p)] {
+				other(p)
+			}
 			return nil
 		}
 		send(p)
@@ -591,7 +603,26 @@ func load(p string, opts Options) (*source.File, skipKind, error) {
 	if bytes.IndexByte(b[:min(len(b), 8000)], 0) >= 0 {
 		return nil, skipBinary, nil
 	}
-	return source.NewFile(filepath.ToSlash(filepath.Clean(p)), source.DetectLanguage(p), string(b)), skipNone, nil
+	lang := source.DetectLanguage(p)
+	if lang == source.Unknown && filepath.Ext(p) == "" {
+		lang = source.ShebangLanguage(b)
+	}
+	return source.NewFile(filepath.ToSlash(filepath.Clean(p)), lang, string(b)), skipNone, nil
+}
+
+// scriptLanguage reads the "#!" line of a file without an extension.
+func scriptLanguage(p string) source.Language {
+	if filepath.Ext(p) != "" {
+		return source.Unknown
+	}
+	fh, err := os.Open(p)
+	if err != nil {
+		return source.Unknown
+	}
+	defer fh.Close()
+	var head [128]byte
+	n, _ := io.ReadFull(fh, head[:])
+	return source.ShebangLanguage(head[:n])
 }
 
 // postprocess applies severity overrides and the minimum severity, removes duplicates,
