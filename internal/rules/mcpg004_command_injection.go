@@ -15,10 +15,11 @@ type commandInjectionRule struct{ ext extension }
 type sinkKind int
 
 const (
-	sinkShell   sinkKind = iota // parsed by a shell: metacharacters (;, |, $()) inject commands
-	sinkCode                    // evaluated as code (eval/exec/new Function)
-	sinkProgram                 // chooses which program runs (no shell, but still arbitrary execution)
-	sinkScript                  // script text given to osascript -e
+	sinkShell     sinkKind = iota // parsed by a shell: metacharacters (;, |, $()) inject commands
+	sinkCode                      // evaluated as code (eval/exec/new Function)
+	sinkProgram                   // chooses which program runs (no shell, but still arbitrary execution)
+	sinkScript                    // script text given to osascript -e
+	sinkShellList                 // a list ["sh", "-c", script], whatever API it is handed to
 )
 
 type cmdSink struct {
@@ -36,6 +37,7 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: regexp.MustCompile(`(?:^|[^.\w])(?:eval|exec)\s*\(`), kind: sinkCode},
 		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(|\basyncio\.create_subprocess_exec\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\bsubprocess\.(?:run|call|Popen|check_output|check_call)\s*\(|\basyncio\.create_subprocess_exec\s*\(|\bos\.exec[lv]p?e?\s*\(|\bos\.spawn[lv]p?e?\s*\(`), kind: sinkProgram},
+		{re: shellListRe, kind: sinkShellList},
 	},
 	source.TypeScript: {
 		{re: regexp.MustCompile(`(?:^|[^.\w$])(?:exec|execSync|execAsync|execPromise|execP)\s*\(|\b(?:child_process|childProcess|cp)\.(?:exec|execSync)\s*\(|\bexecaCommand(?:Sync)?\s*\(|\bshell\.exec\s*\(`), kind: sinkShell},
@@ -45,6 +47,7 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync|execa|execaSync)\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), kind: sinkProgram},
 		{re: regexp.MustCompile(`\bBun\.spawn(?:Sync)?\s*\(`), kind: sinkProgram},
+		{re: shellListRe, kind: sinkShellList},
 	},
 	source.Go: {
 		{re: regexp.MustCompile(`\bexec\.Command\s*\(`), requires: goShellRe, kind: sinkShell},
@@ -52,8 +55,13 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: regexp.MustCompile(`\bexec\.Command(?:Context)?\s*\(`), requires: osascriptRe, kind: sinkScript},
 		{re: regexp.MustCompile(`\bexec\.Command\s*\(`), kind: sinkProgram, argIndex: 0},
 		{re: regexp.MustCompile(`\bexec\.CommandContext\s*\(`), kind: sinkProgram, argIndex: 1},
+		{re: regexp.MustCompile(`\[\]string\{\s*"(?:/bin/|/usr/bin/)?(?:sh|bash|zsh|dash|ash)"\s*,\s*"-l?c"\s*,`), kind: sinkShellList},
 	},
 }
+
+// shellListRe: the head of an argv that runs its third element in a shell. The shell is a
+// literal or a variable named after one.
+var shellListRe = regexp.MustCompile(`\[\s*(?:["'](?:/bin/|/usr/bin/)?(?:sh|bash|zsh|dash|ash)["']|[\w.]*[sS]hell\w*)\s*,\s*["']-l?c["']\s*,`)
 
 var (
 	goShellRe = regexp.MustCompile(`"(?:/bin/|/usr/bin/)?(?:sh|bash|zsh|dash|ash)"\s*,\s*"-c"|"cmd(?:\.exe)?"\s*,\s*"/[cCkK]"|"(?:powershell|pwsh)(?:\.exe)?"`)
@@ -153,6 +161,12 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 						return
 					}
 					p = taint.find(args)
+				case sinkShellList:
+					// Only the script is parsed; what follows it are its positional arguments.
+					open := loc[0] + strings.LastIndexAny(st.Text[loc[0]:loc[1]], "[{")
+					if list := callArgs(st.Text, open, f.Language); len(list) > 2 && !quoteRe.MatchString(list[2]) {
+						p = taint.find(list[2])
+					}
 				case sinkScript:
 					if escaped {
 						continue
@@ -184,7 +198,7 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 				}
 				sev, msg := finding.Critical, ""
 				switch s.kind {
-				case sinkShell:
+				case sinkShell, sinkShellList:
 					msg = fmt.Sprintf("%s %q interpolates model-controlled %q into a shell command (command injection).", t.Noun(), t.Name, p)
 				case sinkCode:
 					msg = fmt.Sprintf("%s %q evaluates model-controlled %q as code (code injection).", t.Noun(), t.Name, p)

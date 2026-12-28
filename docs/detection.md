@@ -6,7 +6,7 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 21 of 64 (33%) |
+| Vulnerabilities from published advisories | 22 of 64 (34%) |
 | The same, on repositories never used to tune the rules | 3 of 29 (10%) |
 | Real findings among those reported on 23 pinned repositories | 63 of 63 (100%) |
 
@@ -22,25 +22,25 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 |---|---|
 | go | 3 of 9 (33%) |
 | python | 5 of 16 (31%) |
-| typescript | 13 of 39 (33%) |
+| typescript | 14 of 39 (36%) |
 
 | Rule | Detected |
 |---|---|
 | MCPG001 | 6 of 21 (29%) |
-| MCPG004 | 10 of 29 (34%) |
+| MCPG004 | 11 of 29 (38%) |
 | MCPG005 | 1 of 4 (25%) |
 | MCPG009 | 4 of 8 (50%) |
 | MCPG012 | 0 of 2 (0%) |
 
-Dev set: 18 of 35 (51%). Held out: 3 of 29 (10%).
+Dev set: 19 of 35 (54%). Held out: 3 of 29 (10%).
 
 ## Why advisories are missed (dev set)
 
 | Cause | Meaning | Cases |
 |---|---|---|
 | `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 7 |
-| `sink-not-modelled` | the dangerous operation is one no rule knows | 4 |
 | `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 3 |
+| `sink-not-modelled` | the dangerous operation is one no rule knows | 3 |
 | `entry-not-found` | the tool or handler that receives the input is not recognised | 2 |
 | `not-exploitable` | the input cannot carry an attack at this commit | 1 |
 
@@ -82,6 +82,7 @@ Rules without a labelled finding on these repositories are not listed.
 | [GHSA-prmx-7v35-7q82](https://github.com/advisories/GHSA-prmx-7v35-7q82) | priyankark/a11y-mcp | MCPG009 |
 | [GHSA-3xm7-qw7j-qc8v](https://github.com/advisories/GHSA-3xm7-qw7j-qc8v) | ondata/ckan-mcp-server | MCPG009 |
 | [GHSA-5cgr-j3jf-jw3v](https://github.com/advisories/GHSA-5cgr-j3jf-jw3v) | modelcontextprotocol/servers | MCPG001 |
+| [GHSA-wvxp-jp4w-w8wg](https://github.com/advisories/GHSA-wvxp-jp4w-w8wg) | Flux159/mcp-server-kubernetes | MCPG004 |
 | [GHSA-45qj-4xq3-3c45](https://github.com/advisories/GHSA-45qj-4xq3-3c45) | zcaceres/markdownify-mcp | MCPG004 |
 | [GHSA-vf9j-h32g-2764](https://github.com/advisories/GHSA-vf9j-h32g-2764) | sammcj/mcp-package-docs | MCPG004 |
 | [GHSA-xj5p-8h7g-76m7](https://github.com/advisories/GHSA-xj5p-8h7g-76m7) | translated/lara-mcp | MCPG004 |
@@ -108,4 +109,3 @@ Held-out misses are not listed: nobody reads them, so that they stay a fair test
 | [GHSA-wmg3-h8mf-wgvr](https://github.com/advisories/GHSA-wmg3-h8mf-wgvr) | Flux159/mcp-server-kubernetes | MCPG012 | `flow-not-followed` |
 | [GHSA-hxpf-9xvq-wph8](https://github.com/advisories/GHSA-hxpf-9xvq-wph8) | Labs64/NetLicensing-MCP | MCPG001 | `sink-not-modelled` |
 | [GHSA-vjqx-cfc4-9h6v](https://github.com/advisories/GHSA-vjqx-cfc4-9h6v) | modelcontextprotocol/servers | MCPG001 | `flow-not-followed` |
-| [GHSA-wvxp-jp4w-w8wg](https://github.com/advisories/GHSA-wvxp-jp4w-w8wg) | Flux159/mcp-server-kubernetes | MCPG004 | `sink-not-modelled` |
