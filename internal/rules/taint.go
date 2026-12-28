@@ -130,7 +130,7 @@ func walkTaint(f *source.File, t source.Tool, sanitizer *regexp.Regexp, visit fu
 // walkTaintWith is walkTaint with an optional propagate hook: when it returns false for an
 // assignment whose right-hand side mentions a tainted value, the target does not become
 // tainted. Rules use it when only part of an expression matters (MCPG009: the host of a URL).
-func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, propagate func(rhs string, taint *taintSet) bool, visit func(st source.Stmt, taint *taintSet)) {
+func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, propagate func(stmt, rhs string, taint *taintSet) bool, visit func(st source.Stmt, taint *taintSet)) {
 	taint := newTaintSet(withoutAll(t.Params, t.FixedParams))
 	stmts := f.ToolStatements(t)
 	top := 0 // indentation of the handler's top-level statements
@@ -159,7 +159,7 @@ func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, prop
 			continue
 		}
 		for _, id := range a.ids {
-			if (sanitizer != nil && sanitizer.MatchString(a.rhs)) || (propagate != nil && !propagate(a.rhs, taint)) {
+			if (sanitizer != nil && sanitizer.MatchString(a.rhs)) || (propagate != nil && !propagate(st.Text, a.rhs, taint)) {
 				taint.remove(id)
 			} else {
 				taint.add(id)
