@@ -120,6 +120,8 @@ The planned upgrade path is a proper AST (tree-sitter via a pure-Go runtime, or 
 | Pathological inputs | `TestPathologicalInputs` | super-linear behavior on 1 MiB adversarial files |
 | Per-file time budget and panic recovery | `scanner.Options.FileTimeout` | anything the above missed: the file is skipped with a warning (and `--strict` can turn that into a failure) |
 
+`TestDetectionMatrix` (`internal/scanner/matrix_test.go`) crosses vulnerability classes with the ways a parameter reaches a sink in each language, as vulnerable and safe twins. Its lists of gaps and noisy cells are the work list: a cell that starts passing has to be removed from them.
+
 ## Output stability
 
 - `Finding.Fingerprint` hashes rule, file, tool, snippet and message (not the line number), so it survives unrelated edits; identical findings repeated in one file get an occurrence index. It is exported as SARIF `partialFingerprints` and used by baselines.
