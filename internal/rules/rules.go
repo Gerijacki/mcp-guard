@@ -68,6 +68,7 @@ func Builtin() []Rule {
 		oauthRule{},
 		definitionChangedRule{},
 		duplicateToolRule{},
+		dnsRebindingRule{},
 	}
 	sort.Slice(rs, func(i, j int) bool { return rs[i].Meta().ID < rs[j].Meta().ID })
 	return rs

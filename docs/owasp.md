@@ -31,6 +31,7 @@ These IDs appear in three places:
 | [MCPG015](rules/MCPG015.md) oauth-scope-or-token-misuse | MCP02 Privilege Escalation via Scope Creep | LLM06 Excessive Agency | ASI03 Identity & Privilege Abuse |
 | [MCPG016](rules/MCPG016.md) definition-changed-since-lock | MCP03 Tool Poisoning | LLM03 Supply Chain | ASI04 Agentic Supply Chain Vulnerabilities |
 | [MCPG017](rules/MCPG017.md) duplicate-tool-name | MCP03 Tool Poisoning | none | ASI02 Tool Misuse |
+| [MCPG018](rules/MCPG018.md) dns-rebinding | MCP07 Insufficient Authentication & Authorization | none | ASI03 Identity & Privilege Abuse |
 
 ## Rationale
 
@@ -49,6 +50,7 @@ These IDs appear in three places:
 - **MCPG014, MCPG015.** Disabled TLS verification and OAuth token passthrough are authentication failures (MCP07, MCP02); there is no LLM Top 10 entry for the former.
 
 - **MCPG016, MCPG017.** A tool whose description changes after review (rug pull) or that is registered twice (shadowing) are the supply-chain and poisoning attacks specific to MCP (MCP03, ASI04).
+- **MCPG018.** A local server that does not check where a request comes from can be driven by any web page through DNS rebinding. Like MCPG008 it is an authentication failure, with no LLM Top 10 entry.
 
 ## Not covered
 

@@ -117,6 +117,7 @@ The install scripts verify the SHA-256 of the download against the release's `ch
 | [MCPG015](docs/rules/MCPG015.md) | oauth-scope-or-token-misuse | medium | Wildcard/admin OAuth scopes and forwarding the client's access token downstream | MCP02, LLM06, ASI03 |
 | [MCPG016](docs/rules/MCPG016.md) | definition-changed-since-lock | high | With `--lock`: a tool description, parameter list or server launch command differs from the reviewed `mcp-guard.lock` (rug pull) | MCP03, LLM03, ASI04 |
 | [MCPG017](docs/rules/MCPG017.md) | duplicate-tool-name | low | The same tool name is registered twice in one file; the second silently shadows the first | MCP03, ASI02 |
+| [MCPG018](docs/rules/MCPG018.md) | dns-rebinding | medium | Hand-wired HTTP/SSE transport on localhost that checks neither `Origin`/`Host` nor a token | MCP07, ASI03 |
 
 Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](docs/owasp.md). `mcp-guard rules explain <ID>` prints the rationale and the fix for any rule in your terminal. You can add your own rules in YAML ([custom rules](docs/custom-rules.md)).
 
