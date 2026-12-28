@@ -16,8 +16,9 @@ type valueGuard struct {
 	re *regexp.Regexp
 	// roots maps each value to the parameters, or fields of one, it comes from.
 	roots map[string]map[string]bool
-	// checked are the roots named by the checks passed so far.
+	// checked are the roots, or their properties, named by the checks passed so far.
 	checked map[string]bool
+	params  map[string]bool
 }
 
 // fieldOfRe matches reading a field of a variable: args.url, args["url"], args.get("url").
@@ -32,6 +33,7 @@ func newValueGuard(f *source.File, t source.Tool, re *regexp.Regexp) (g valueGua
 	}
 	g = valueGuard{re: re, roots: map[string]map[string]bool{}, checked: map[string]bool{}}
 	isParam := map[string]bool{}
+	g.params = isParam
 	for _, p := range t.Params {
 		isParam[p] = true
 		g.roots[p] = map[string]bool{p: true}
@@ -101,6 +103,15 @@ func (g valueGuard) apply(stmt string, taint *taintSet) {
 	}
 	now := g.mentioned(stmt)
 	for r := range now {
+		// A check that only reads properties of a parameter says nothing about the others.
+		if paths := propertyPaths(stmt, r); paths != nil && g.params[r] {
+			taint.check(stmt, r)
+			for _, p := range paths {
+				g.checked[p] = true
+			}
+			delete(now, r)
+			continue
+		}
 		g.checked[r] = true
 	}
 	for id, roots := range g.roots {
@@ -119,6 +130,11 @@ func (g valueGuard) covers(stmt string) bool {
 	for r := range g.mentioned(stmt) {
 		if g.checked[r] {
 			return true
+		}
+		for _, p := range propertyPaths(stmt, r) {
+			if g.checked[p] {
+				return true
+			}
 		}
 	}
 	return false

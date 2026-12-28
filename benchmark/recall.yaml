@@ -193,8 +193,10 @@ cases:
       - "internal/storage/doc_store.go"
       - "internal/storage/memory_store.go"
       - "internal/storage/template_store.go"
-    status: missed
-    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+    status: detected
+    match:
+      file: "internal/storage/memory_store.go"
+      tool: "handleMemoryDemote (via DemotePersistent) → moveLayer"
   - advisory: GHSA-wv8v-v4c5-v75j
     repo: sooperset/mcp-atlassian
     commit: 4067d1db4097755cc6add87f95fe3f0746c98c0b
@@ -778,9 +780,10 @@ cases:
     summary: "SSRF in @aborruso/ckan-mcp-server via base_url allows access to internal networks"
     files:
       - "src/tools/sparql.ts"
-    status: missed
-    cause: flow-not-followed
-    why: "the URL is fetched by a helper of the same file, and the value is lost on the way"
+    status: detected
+    match:
+      file: "src/tools/sparql.ts"
+      tool: "sparql_query (via querySparqlEndpoint)"
   - advisory: GHSA-vjqx-cfc4-9h6v
     repo: modelcontextprotocol/servers
     commit: dcb47d2d94a3a33340053d2df550ae68d2795a3f

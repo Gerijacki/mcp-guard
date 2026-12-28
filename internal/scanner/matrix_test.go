@@ -361,6 +361,14 @@ func TestChecksArePerValue(t *testing.T) {
 	py := func(body string) string {
 		return pyHeader + "\n@mcp.tool()\ndef run_tool(input: str, other: str):\n" + indent(body, "    ") + "\n"
 	}
+	// The same, when the values are properties of one object.
+	obj := func(body string) string {
+		return tsHeader + "\nasync function get(u: string) {\n  return fetch(u);\n}\n" +
+			"server.tool(\"run_tool\", \"Run\", { input: z.string(), other: z.string() }, async (params) => {\n" + indent(body, "  ") + "\n});\n"
+	}
+	dict := func(body string) string {
+		return pyHeader + "\n@mcp.tool()\ndef run_tool(args: dict):\n" + indent(body, "    ") + "\n"
+	}
 	for _, tc := range []struct {
 		name, file, code, rule string
 		want                   bool
@@ -373,6 +381,15 @@ func TestChecksArePerValue(t *testing.T) {
 		{"file other value checked", "a.py", py("validate_path(other)\nreturn open(input).read()"), "MCPG001", true},
 		{"file same value checked", "a.py", py("validate_path(input)\nreturn open(input).read()"), "MCPG001", false},
 		{"file check in a loop over roots", "a.py", py("for root in ALLOWED_DIRS:\n    if input.startswith(root):\n        return open(input).read()"), "MCPG001", false},
+		{"ssrf other property checked", "a.ts", obj("validateUrl(params.other);\nreturn fetch(params.input);"), "MCPG009", true},
+		{"ssrf other property checked, helper", "a.ts", obj("validateQuery(params.other);\nreturn get(params.input);"), "MCPG009", true},
+		{"ssrf same property checked", "a.ts", obj("validateUrl(params.input);\nreturn fetch(params.input);"), "MCPG009", false},
+		{"ssrf same property checked, helper", "a.ts", obj("validateUrl(params.input);\nreturn get(params.input);"), "MCPG009", false},
+		{"ssrf whole object checked", "a.ts", obj("validateUrl(params);\nreturn fetch(params.input);"), "MCPG009", false},
+		{"sql other property checked", "a.ts", obj("if (!allowed.includes(params.other)) throw new Error();\nreturn db.query(`SELECT * FROM ${params.input}`);"), "MCPG005", true},
+		{"sql same property checked", "a.ts", obj("if (!allowed.includes(params.input)) throw new Error();\nreturn db.query(`SELECT * FROM ${params.input}`);"), "MCPG005", false},
+		{"file other key checked", "a.py", dict("validate_path(args[\"other\"])\nreturn open(args[\"input\"]).read()"), "MCPG001", true},
+		{"file same key checked", "a.py", dict("validate_path(args[\"input\"])\nreturn open(args[\"input\"]).read()"), "MCPG001", false},
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.code), 0o600); err != nil {

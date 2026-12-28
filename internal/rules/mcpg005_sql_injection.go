@@ -69,7 +69,7 @@ func (r sqlInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 				// `if table not in ALLOWED: raise` validates every tainted name it mentions.
 				for _, id := range append([]string(nil), taint.order...) {
 					if taint.has[id] && source.ContainsIdent(text, id) {
-						taint.remove(id)
+						taint.check(text, id)
 					}
 				}
 			}

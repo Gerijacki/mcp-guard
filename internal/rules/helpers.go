@@ -325,7 +325,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		if validated { // values checked here are not followed any further
 			for _, id := range append([]string(nil), taint.order...) {
 				if taint.has[id] && source.ContainsIdent(st.Text, id) {
-					taint.remove(id)
+					taint.check(st.Text, id)
 				}
 			}
 		}
