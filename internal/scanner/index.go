@@ -4,6 +4,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/Gerijacki/mcp-guard/internal/rules"
 	"github.com/Gerijacki/mcp-guard/internal/source"
 )
 
@@ -36,12 +37,10 @@ func buildIndex(files []*source.File) *index {
 			if handlers[[2]int{fn.BodyFrom, fn.BodyTo}] {
 				continue // an MCP handler is analyzed as a tool already
 			}
-			name := fn.Name
-			if fn.Owner != "" {
-				name = fn.Owner + "." + name
+			for _, name := range rules.FuncNames(fn) {
+				k := key(f.Language, name)
+				ix.byName[k] = append(ix.byName[k], entry{f, fn})
 			}
-			k := key(f.Language, name)
-			ix.byName[k] = append(ix.byName[k], entry{f, fn})
 		}
 	}
 	return ix

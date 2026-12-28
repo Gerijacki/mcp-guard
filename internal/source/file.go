@@ -109,6 +109,8 @@ type Tool struct {
 	// that receive tainted values, and Guards lists the caller bodies whose guard evidence
 	// (path checks, allowlists) also protects the helper.
 	Helper string
+	// Class is the class of a method analyzed as a helper view, for its self and this calls.
+	Class string
 	// Guards holds the code (comments removed) of the calling tools, whose checks also protect
 	// the helper; File.CodeText appends it.
 	Guards []string
@@ -141,7 +143,9 @@ func (t Tool) Hint(name string) string { return t.Annotations[strings.ToLower(na
 // handlers to follow a tool's tainted arguments into helpers.
 type Func struct {
 	// Owner is the class of a static method: it is only called as Owner.Name(...).
-	Owner  string
+	Owner string
+	// Class is the class a method is defined in, static or not.
+	Class  string
 	Name   string
 	Params []string
 	// BodyFrom/BodyTo are the byte offsets [from, to) of the body; BodyStart/BodyEnd its lines.
@@ -172,6 +176,9 @@ type File struct {
 	Tools []Tool
 	// Funcs are the functions defined in the file (see Func), filled by extract.Extract.
 	Funcs []Func
+	// Types maps a variable or field that holds an object ("repo", "self.client",
+	// "this.client") to the name of its class, when the file says so unambiguously.
+	Types map[string]string
 	// Cache is scratch space for analyses that derive data from the file once and share it
 	// between rules. A File is only used by one goroutine at a time.
 	Cache       map[string]any

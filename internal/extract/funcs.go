@@ -27,9 +27,13 @@ func extractFuncs(f *source.File) {
 	switch f.Language {
 	case source.Python:
 		pyFuncs(f)
+		pyClasses(f)
+		f.Types = pyTypes(f)
 	case source.TypeScript:
 		tsFuncs(f)
 		tsStaticMethods(f)
+		tsInstanceMethods(f)
+		f.Types = tsTypes(f)
 	case source.Go:
 		goFuncs(f)
 	}
@@ -103,7 +107,7 @@ func tsStaticMethods(f *source.File) {
 			n := len(f.Funcs)
 			addFunc(f, s[m[2]:m[3]], params, from, to, f.LineAt(m[2]))
 			if len(f.Funcs) > n {
-				f.Funcs[n].Owner = owner
+				f.Funcs[n].Owner, f.Funcs[n].Class = owner, owner
 			}
 		}
 	}

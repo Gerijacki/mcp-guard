@@ -567,8 +567,10 @@ cases:
     summary: "mcp-contextforge-gateway has RestrictedPython sandbox bypass via getattr builtin in python_sandbox_server"
     files:
       - "mcp-servers/python/python_sandbox_server/src/python_sandbox_server/server_fastmcp.py"
-    status: missed
-    why: "not analyzed yet"
+    status: detected
+    match:
+      file: "mcp-servers/python/python_sandbox_server/src/python_sandbox_server/server_fastmcp.py"
+      tool: "execute_code (via execute)"
   - advisory: GHSA-8qf9-62x2-82pp
     repo: ChromeDevTools/chrome-devtools-mcp
     commit: 2eab50938093e848ca9786f2ce0c5bf371e63619
@@ -806,8 +808,10 @@ cases:
       - "src/Markdownify.ts"
       - "src/UVX.ts"
       - "src/utils.ts"
-    status: missed
-    why: "not analyzed yet"
+    status: detected
+    match:
+      file: "src/Markdownify.ts"
+      tool: "CallToolRequestSchema handler (via toMarkdown) → _markitdown"
   - advisory: GHSA-vf9j-h32g-2764
     repo: sammcj/mcp-package-docs
     commit: 8e9bd31f77cf731a15383577326ae777f52bf425
