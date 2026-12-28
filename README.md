@@ -45,6 +45,20 @@ An MCP tool is an API endpoint whose caller is an LLM, and the LLM's arguments c
 
 Generic SAST tools don't know what an MCP tool is. mcp-guard does.
 
+## How well it works
+
+Measured in CI on published vulnerabilities of MCP servers and on pinned public repositories:
+
+<!-- detection:start -->
+| Measure | Result |
+|---|---|
+| Vulnerabilities from published advisories | 19 of 64 (30%) |
+| The same, on repositories never used to tune the rules | 3 of 29 (10%) |
+| Real findings among those reported on 23 pinned repositories | 63 of 63 (100%) |
+<!-- detection:end -->
+
+It is a static scanner: it misses flaws, and a clean result is not proof of safety. [What it detects, what it misses and why](docs/detection.md).
+
 ## Quick start
 
 ```console
