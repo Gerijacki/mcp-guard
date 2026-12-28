@@ -89,6 +89,7 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 - **Flow-insensitive to branches:** a check in one `if` branch counts after it (favoring fewer false positives). For MCPG001 and MCPG009 a check covers only the values it names and those derived from the same parameter; fields destructured from a parameter object are independent. A check in the caller, or one that names no value from the model, still covers the whole handler.
 - **Heuristic parsing:** unusual formatting can make extraction miss a tool. JavaScript regular expression literals are told apart from division by what precedes them.
 - **Methods on objects:** `object.method(...)` is followed only when the file says which class the object is (`x = Repo()`, `this.repo = new Repo()`, a typed field or parameter) and that class and method are unique. Factories, injected untyped objects and inheritance are not followed.
+- **Go handlers and packages:** besides registrations, any function taking an SDK request type and returning its result type is analyzed as a handler (by the data-flow rules only). A call into another directory is followed when the file imports that package and the function name is unique.
 - **No cross-file config for MCPG008:** auth configured in another module is not seen.
 - **Static descriptions only:** a description built at runtime (f-strings, constants from another module) is invisible to MCPG007 and MCPG016.
 

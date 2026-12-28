@@ -23,6 +23,7 @@ func Extract(f *source.File) {
 		f.Tools = extractTypeScript(f)
 	case source.Go:
 		f.Tools = extractGo(f)
+		f.Handlers = goHandlers(f)
 	case source.JSON, source.YAML, source.TOML:
 		extractConfig(f)
 	}

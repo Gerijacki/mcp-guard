@@ -64,7 +64,14 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 // related reports whether from plausibly imports to.
 func related(from, to *source.File) bool {
 	if from.Language == source.Go {
-		return path.Dir(from.Path) == path.Dir(to.Path) // same package directory
+		// Same package directory, or an import of that package. Two path segments are required
+		// so that a local "http" directory is not taken for net/http.
+		dir := path.Dir(to.Path)
+		if path.Dir(from.Path) == dir {
+			return true
+		}
+		parent := path.Base(path.Dir(dir))
+		return parent != "." && parent != "/" && strings.Contains(from.Content, "/"+parent+"/"+path.Base(dir)+`"`)
 	}
 	base := strings.TrimSuffix(path.Base(to.Path), path.Ext(to.Path))
 	if base == "__init__" || base == "index" {

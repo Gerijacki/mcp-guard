@@ -174,6 +174,9 @@ type File struct {
 	Lines    []string
 
 	Tools []Tool
+	// Handlers are functions that are recognizably tool handlers but are not linked to a
+	// registration in this file. Only the data-flow rules look at them.
+	Handlers []Tool
 	// Funcs are the functions defined in the file (see Func), filled by extract.Extract.
 	Funcs []Func
 	// Types maps a variable or field that holds an object ("repo", "self.client",

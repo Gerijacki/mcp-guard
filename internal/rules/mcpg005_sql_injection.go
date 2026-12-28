@@ -17,7 +17,7 @@ var (
 		source.TypeScript: `\.(?:query|execute|exec|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe|prepare|all|get|run)\s*\(`,
 		source.Go:         `\.(?:Exec|Query|QueryRow|ExecContext|QueryContext|QueryRowContext|Raw|Prepare|PrepareContext|Select|Get)\s*\(`,
 	})
-	sqlKeywordRe = regexp.MustCompile(`(?i)\bSELECT\s[\s\S]*?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\s+\S+\s+SET\b|\bDELETE\s+FROM\b|\bDROP\s+(?:TABLE|DATABASE)\b|\bCREATE\s+TABLE\b|\bALTER\s+TABLE\b|\bWHERE\s+\w+\s*(?:=|LIKE|IN|<|>)|\bORDER\s+BY\b|\bGROUP\s+BY\b`)
+	sqlKeywordRe = regexp.MustCompile(`(?i)\bSELECT\s[\s\S]*?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\s+\S+\s+SET\b|\bDELETE\s+FROM\b|\bDROP\s+(?:TABLE|DATABASE)\b|\bCREATE\s+TABLE\b|\bALTER\s+TABLE\b|\bWHERE\s+\w+\s*(?:=|LIKE|IN|<|>)|\bORDER\s+BY\b|\bGROUP\s+BY\b|\bPRAGMA\s+[\w.]+\s*[(=]|\bATTACH\s+DATABASE\b`)
 	// String building: f-strings, %-formatting, .format, concatenation, template literals, Sprintf.
 	sqlInterpRe = regexp.MustCompile(`(?:^|[^\w])f["']|["'` + "`" + `]\s*%\s*[\w(]|\.format\s*\(|["'` + "`" + `]\s*\+|\+\s*["'` + "`" + `]|\$\{|\bSprintf\s*\(|\.concat\s*\(|\+=\s*f?["']`)
 	// Casts and identifier quoting turn a model value into something that cannot carry SQL.

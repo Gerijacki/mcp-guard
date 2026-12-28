@@ -83,7 +83,7 @@ type helperState struct {
 // localFuncs returns the functions of f that are not MCP handlers and whose name is unique.
 func localFuncs(f *source.File) map[string]source.Func {
 	handlers := map[[2]int]bool{}
-	for _, t := range f.Tools {
+	for _, t := range append(append([]source.Tool(nil), f.Tools...), f.Handlers...) {
 		handlers[[2]int{t.BodyFrom, t.BodyTo}] = true
 	}
 	funcs := map[string]source.Func{}
@@ -149,7 +149,7 @@ func taintBodies(f *source.File) []source.Tool {
 
 // buildViews computes (and caches) the tools plus helper views of f, and the calls that leave f.
 func buildViews(f *source.File, resolve Resolver) ([]source.Tool, []CrossCall) {
-	base := toolBodies(f)
+	base := append(toolBodies(f), f.Handlers...)
 	out := base
 	var cross []CrossCall
 	if len(base) > 0 && (len(f.Funcs) > 0 || resolve != nil) {
