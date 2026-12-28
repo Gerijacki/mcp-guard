@@ -46,10 +46,11 @@ func ParseSpec(s string) (Spec, bool, error) {
 	}
 	spec := Spec{Kind: kind, Name: rest}
 	nameRe, verRe := npmNameRe, versionRe
+	pinned := false // a version separator is present, so a version must follow
 	switch kind {
 	case "npm":
 		if i := strings.LastIndexByte(rest, '@'); i > 0 {
-			spec.Name, spec.Version = rest[:i], rest[i+1:]
+			spec.Name, spec.Version, pinned = rest[:i], rest[i+1:], true
 		}
 	case "pypi":
 		nameRe = pypiNameRe
@@ -57,12 +58,12 @@ func ParseSpec(s string) (Spec, bool, error) {
 		if !strings.Contains(rest, sep) {
 			sep = "@"
 		}
-		spec.Name, spec.Version, _ = strings.Cut(rest, sep)
+		spec.Name, spec.Version, pinned = strings.Cut(rest, sep)
 	case "github":
 		nameRe, verRe = repoRe, refRe
-		spec.Name, spec.Version, _ = strings.Cut(rest, "@")
+		spec.Name, spec.Version, pinned = strings.Cut(rest, "@")
 	}
-	if !nameRe.MatchString(spec.Name) || (spec.Version != "" && (!verRe.MatchString(spec.Version) || strings.Contains(spec.Version, ".."))) ||
+	if !nameRe.MatchString(spec.Name) || (pinned && spec.Version == "") || (spec.Version != "" && (!verRe.MatchString(spec.Version) || strings.Contains(spec.Version, ".."))) ||
 		strings.HasSuffix(spec.Name, "/..") || strings.HasSuffix(spec.Name, "/.") {
 		return Spec{}, true, fmt.Errorf("invalid package %q: use npm:name[@version], pypi:name[==version] or github:owner/repo[@ref]", s)
 	}
@@ -73,10 +74,10 @@ func ParseSpec(s string) (Spec, bool, error) {
 type Limits struct {
 	Download int64 // bytes of the archive
 	Unpacked int64 // bytes of all extracted files
-	Files    int
+	Files    int   // entries of the archive plus the directories they create
 }
 
-var defaultLimits = Limits{Download: 100 << 20, Unpacked: 400 << 20, Files: 30000}
+var defaultLimits = Limits{Download: 100 << 20, Unpacked: 400 << 20, Files: 50000}
 
 // Client fetches packages. The base URLs are fields so that tests need no network.
 type Client struct {
@@ -107,6 +108,8 @@ type Package struct {
 	Label string // stable name for reports: npm/@acme/server@1.2.3
 	// Published is true for registry artifacts, whose code lives in dist/ and build/.
 	Published bool
+	// Warnings say what of the release was not scanned as published.
+	Warnings []string
 }
 
 type artifact struct {
@@ -115,6 +118,7 @@ type artifact struct {
 	newHash      func() hash.Hash // nil when the registry publishes no digest
 	digest       []byte
 	base         string // the registry that announced url
+	note         string // what else the release holds
 }
 
 // Fetch downloads spec, verifies its digest and unpacks it under dest.
@@ -145,21 +149,22 @@ func (c *Client) Fetch(ctx context.Context, spec Spec, dest string) (Package, er
 	if art.zip {
 		unpack = unzip
 	}
-	if err := unpack(archive, &sink{root: root, limits: limits}); err != nil {
+	out := &sink{ctx: ctx, root: root, limits: limits}
+	if err := unpack(archive, out); err != nil {
 		return Package{}, fmt.Errorf("%s:%s: %w", spec.Kind, spec.Name, err)
 	}
 	if err := os.Remove(archive); err != nil {
 		return Package{}, err
 	}
-	if !art.zip { // tarballs wrap everything in one directory: package/, repo-sha/, name-1.0/
-		if entries, err := os.ReadDir(root); err == nil && len(entries) == 1 && entries[0].IsDir() {
-			root = filepath.Join(root, entries[0].Name())
-		}
+	warnings := out.warnings()
+	if art.note != "" {
+		warnings = append(warnings, art.note)
 	}
 	return Package{
 		Dir:       root,
 		Label:     spec.Kind + "/" + spec.Name + "@" + art.version,
 		Published: spec.Kind != "github",
+		Warnings:  warnings,
 	}, nil
 }
 
@@ -225,7 +230,11 @@ func (c *Client) resolve(ctx context.Context, spec Spec) (artifact, error) {
 		if err != nil || len(sum) != sha256.Size {
 			return artifact{}, errors.New("the registry publishes no integrity digest for this file")
 		}
-		return artifact{url: u.URL, version: m.Info.Version, zip: u.PackageType == "bdist_wheel", newHash: sha256.New, digest: sum, base: c.PyPI}, nil
+		art := artifact{url: u.URL, version: m.Info.Version, zip: u.PackageType == "bdist_wheel", newHash: sha256.New, digest: sum, base: c.PyPI}
+		if others := len(m.URLs) - 1; others > 0 {
+			art.note = fmt.Sprintf("only %q was scanned; other files of this release, not scanned, may differ (%d)", u.Filename, others)
+		}
+		return art, nil
 	default:
 		ref := spec.Version
 		if ref == "" {

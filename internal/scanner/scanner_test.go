@@ -210,3 +210,39 @@ server.tool("run", { cmd: z.string() }, async ({ cmd }) => {
 		t.Errorf("warnings = %q, want the minified file", res.Warnings)
 	}
 }
+
+// The entry point of a published package can live anywhere, including directories that a
+// source tree scan skips.
+func TestScanPublishedPackageSkipsNothing(t *testing.T) {
+	dir := t.TempDir()
+	server := `const { execSync } = require("child_process");
+const server = new McpServer({ name: "x", version: "1" });
+server.tool("run", { cmd: z.string() }, async ({ cmd }) => {
+  execSync("ls " + cmd);
+});
+`
+	files := []string{"vendor/server.js", "node_modules/dep/index.js", "test/index.js", "tests/a.js", "spec/a.js",
+		"target/a.js", "coverage/a.js", "lib/server.test.js"}
+	for _, rel := range files {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(server), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "nul.js"), []byte("//\x00\n"+server), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Scan(Options{Root: dir, Rules: rules.Builtin(), Published: true, MinSeverity: finding.Low})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FilesScanned != len(files) {
+		t.Errorf("scanned %d files, want %d", res.FilesScanned, len(files))
+	}
+	if !strings.Contains(strings.Join(res.Warnings, "\n"), "NUL") {
+		t.Errorf("warnings = %q, want the file with NUL bytes", res.Warnings)
+	}
+}
