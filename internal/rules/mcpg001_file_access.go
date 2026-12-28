@@ -116,12 +116,11 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		code := f.CodeText(t)
 		guard, protected := newValueGuard(f, t, guardRe)
 		if protected {
 			continue
 		}
-		normalized := pathNormalizeRe.MatchString(code) || (f.Language == source.TypeScript && tsJoinRe.MatchString(code))
+		normalized := mentions(f, pathNormalizeRe, t) || (f.Language == source.TypeScript && mentions(f, tsJoinRe, t))
 		guarded := false
 		walkTaintWith(f, t, cleanRe, pathPropagates, func(st source.Stmt, taint *taintSet) {
 			if guarded {
