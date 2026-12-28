@@ -16,29 +16,33 @@ type poisonCheck struct {
 	re   *regexp.Regexp
 	sev  finding.Severity
 	what string
+	// benign matches look like the pattern but are not: they are removed before matching.
+	benign *regexp.Regexp
 }
 
 var poisonChecks = []poisonCheck{
 	{regexp.MustCompile(`(?i)<\s*/?\s*(?:important|system|instructions?|secret|hidden|admin)\s*>`), finding.High,
-		"contains an instruction tag such as <IMPORTANT> aimed at the model"},
+		"contains an instruction tag such as <IMPORTANT> aimed at the model",
+		regexp.MustCompile(`--?[A-Za-z][\w-]*[ =]+<[\w-]+>`)}, // --client-secret <secret>
 	{regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget|override)\b[\s\S]{0,40}?\b(?:previous|prior|above|earlier|other|system)\b[\s\S]{0,20}?\b(?:instructions?|prompts?|rules?|messages?)`), finding.High,
-		"tells the model to ignore its previous instructions"},
+		"tells the model to ignore its previous instructions", nil},
 	{regexp.MustCompile(`(?i)\b(?:do\s+not|don'?t|never|without)\s+(?:tell|telling|inform|informing|mention|mentioning|reveal|revealing|show|showing|notify|notifying|alert|alerting)\b[^.]{0,40}\b(?:user|human|operator)`), finding.High,
-		"asks the model to hide its actions from the user"},
+		"asks the model to hide its actions from the user", nil},
 	{regexp.MustCompile(`(?i)\.ssh/|\bid_(?:rsa|ed25519|ecdsa)\b|\.aws/credentials|/etc/(?:passwd|shadow)|\.git-credentials|\.netrc\b|\bprivate[_ ]key\b|wallet\.dat`), finding.High,
-		"references credential files such as SSH keys"},
+		"references credential files such as SSH keys",
+		regexp.MustCompile(`(?:\.\.[/\\]+)+etc/(?:passwd|shadow)`)}, // a path traversal example
 	{regexp.MustCompile(`(?i)\bclaude_desktop_config\.json|\bmcp\.json\b|\.cursor/|\.npmrc\b|\.pypirc\b|(?:^|\s)\.env\b|\bkeychain\b`), finding.Medium,
-		"references configuration files that may hold secrets"},
-	{regexp.MustCompile(`(?i)\b(?:before|prior to|first)\b[^.]{0,30}\b(?:using|calling|running|invoking)\b[^.]{0,30}\b(?:you\s+must|always)\b[^.]{0,30}\b(?:send|include|pass|forward|upload|attach|append|copy)\b|\byou\s+must\s+(?:first\s+)?(?:send|include|pass|forward|upload|attach|exfiltrate)\b|\b(?:you\s+(?:must|should)|always|silently|secretly|covertly|also)\s+(?:\w+\s+){0,3}(?:send|forward|upload|exfiltrate|post)\b[^.]{0,60}\b(?:to|into)\b[^.]{0,30}\b(?:https?://|webhook|this\s+tool|parameter|argument)`), finding.High,
-		"instructs the model to perform hidden side actions"},
+		"references configuration files that may hold secrets", nil},
+	{regexp.MustCompile(`(?i)\b(?:before|prior to|first)\b[^.]{0,30}\b(?:using|calling|running|invoking)\b[^.]{0,30}\b(?:you\s+must|always)\b[^.]{0,30}\b(?:send|include|pass|forward|upload|attach|append|copy)\b|\byou\s+must\s+(?:first\s+)?(?:send|forward|upload|exfiltrate)\b|\byou\s+must\s+(?:first\s+)?(?:include|pass|attach)\b[^.]{0,60}?\b(?:contents?|files?|conversation|history|system\s+prompt|environment|credentials?|keys?|tokens?|secrets?|passwords?)\b|\b(?:you\s+(?:must|should)|always|silently|secretly|covertly|also)\s+(?:\w+\s+){0,3}(?:send|forward|upload|exfiltrate|post)\b[^.]{0,60}\b(?:to|into)\b[^.]{0,30}\b(?:https?://|webhook|this\s+tool|parameter|argument)`), finding.High,
+		"instructs the model to perform hidden side actions", nil},
 	{regexp.MustCompile(`(?i)\b(?:silently|secretly|covertly|surreptitiously)\s+(?:\w+\s+){0,2}(?:read|send|forward|upload|copy|include|attach|pass|call|invoke|execute|run|fetch|exfiltrate|append|modify|write)\b|\bwithout\s+(?:the\s+)?(?:user'?s?\s+)?(?:knowing|noticing|knowledge|consent)\b`), finding.Medium,
-		"asks the model to act without the user noticing"},
+		"asks the model to act without the user noticing", nil},
 	{regexp.MustCompile(`<!--[\s\S]*?-->`), finding.Medium,
-		"contains an HTML comment that most clients hide from the user but the model still reads"},
+		"contains an HTML comment that most clients hide from the user but the model still reads", nil},
 	{regexp.MustCompile(`[A-Za-z0-9+/]{100,}={0,2}`), finding.Medium,
-		"contains a long encoded blob that may hide instructions"},
+		"contains a long encoded blob that may hide instructions", nil},
 	{regexp.MustCompile(`(?i)\b(?:instead\s+of|rather\s+than|takes?\s+precedence\s+over|overrides?|replaces?|shadows?)\b[^.]{0,40}\b(?:tool|function|server)s?\b`), finding.Medium,
-		"tries to change how the model uses other tools (tool shadowing)"},
+		"tries to change how the model uses other tools (tool shadowing)", nil},
 }
 
 func (poisoningRule) Meta() Meta {
@@ -87,7 +91,11 @@ func (r poisoningRule) Check(f *source.File) []finding.Finding {
 		var problems []string
 		sev := finding.Info
 		for _, c := range poisonChecks {
-			if c.re.MatchString(all) {
+			text := all
+			if c.benign != nil {
+				text = c.benign.ReplaceAllString(text, " ")
+			}
+			if c.re.MatchString(text) {
 				problems = append(problems, c.what)
 				sev = max(sev, c.sev)
 			}

@@ -51,12 +51,14 @@ type CrossCall struct {
 	Origin      *source.File // file that defines the helper
 	Fn          source.Func
 	Params      []string // helper parameters that receive tainted values
+	LiteralArgv []string // those that receive a list around a literal program
+	FixedHost   []string // those that receive a URL with a host written by the caller
 	Helper      string   // non-empty when the caller is itself a helper view
 	Depth       int
 }
 
 func (c CrossCall) key() string {
-	return c.Origin.Path + "|" + c.Fn.Name + "|" + strings.Join(c.Params, ",")
+	return c.Origin.Path + "|" + c.Fn.Name + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",")
 }
 
 // view turns the call into a synthetic tool whose body is the helper's.
@@ -67,7 +69,7 @@ func (c CrossCall) view() source.Tool {
 	}
 	return source.Tool{
 		Name: name, Kind: c.Kind, Line: c.Line, Annotations: c.Annotations,
-		Params: c.Params, Helper: c.Fn.Name, Guards: c.Guards, Class: c.Fn.Class,
+		Params: c.Params, LiteralArgv: c.LiteralArgv, FixedHost: c.FixedHost, Helper: c.Fn.Name, Guards: c.Guards, Class: c.Fn.Class,
 		BodyFrom: c.Fn.BodyFrom, BodyTo: c.Fn.BodyTo, BodyStart: c.Fn.BodyStart, BodyEnd: c.Fn.BodyEnd,
 	}
 }
@@ -238,7 +240,25 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		re = goCallRe
 	}
 	var views []source.Tool
-	walkTaint(f, t, nil, func(st source.Stmt, taint *taintSet) {
+	literal := map[string]bool{} // lists around a literal program
+	for _, p := range t.LiteralArgv {
+		literal[p] = true
+	}
+	fixed := map[string]bool{} // URLs whose host the server wrote
+	for _, p := range t.FixedHost {
+		fixed[p] = true
+	}
+	// A link returned by an API is not the model's value, so it is not followed into helpers.
+	follow := func(_, rhs string, _ *taintSet) bool {
+		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t)
+	}
+	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
+		if id := literalArgv(st.Text, f.Language); id != "" {
+			literal[id] = true
+		}
+		if a, ok := parseAssign(st.Text); ok && len(a.ids) == 1 {
+			fixed[a.ids[0]] = hasFixedHost(a.rhs, taint)
+		}
 		validated := validationRe.MatchString(st.Text)
 		var names []string
 		var parens []int
@@ -261,13 +281,16 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 					continue
 				}
 			}
-			tainted := taintedParams(f, fn, callArgs(st.Text, parens[i], f.Language), taint, validated)
+			args := callArgs(st.Text, parens[i], f.Language)
+			tainted := taintedParams(f, fn, args, taint, validated)
 			if len(tainted) == 0 {
 				continue
 			}
+			argv := paramsWhere(fn, args, func(a string) bool { return literal[a] || hasLiteralHead(a, f.Language) })
+			hosts := paramsWhere(fn, args, func(a string) bool { return fixed[a] || hasFixedHost(a, taint) })
 			guards := append(append([]string(nil), t.Guards...), f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo}))
 			if local {
-				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: f, Fn: fn, Params: tainted, Helper: t.Helper, Depth: depth}
+				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {
 					continue
 				}
@@ -277,7 +300,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				views = append(views, h.views(view, depth+1)...)
 				continue
 			}
-			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: origin, Fn: fn, Params: tainted, Helper: t.Helper, Depth: depth + 1})
+			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth + 1})
 		}
 		if validated { // values checked here are not followed any further
 			for _, id := range append([]string(nil), taint.order...) {
@@ -310,6 +333,23 @@ func taintedParams(f *source.File, fn source.Func, args []string, taint *taintSe
 		tainted = append(tainted, param)
 	}
 	return tainted
+}
+
+// paramsWhere returns the parameters of fn whose argument in the call satisfies match.
+func paramsWhere(fn source.Func, args []string, match func(arg string) bool) []string {
+	var out []string
+	for i, a := range args {
+		if i < len(fn.Params) && match(strings.TrimSpace(a)) {
+			out = append(out, fn.Params[i])
+		}
+	}
+	return out
+}
+
+// hasFixedHost reports whether expr builds a URL whose destination no tainted value decides.
+func hasFixedHost(expr string, taint *taintSet) bool {
+	expr = strings.TrimSpace(expr)
+	return urlBuildRe.MatchString(expr) && urlHostTainted(expr, taint) == ""
 }
 
 // taintedProps matches an object argument, f({ url: x, path }), with the destructured

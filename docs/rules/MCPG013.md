@@ -25,3 +25,7 @@ Log only presence or a masked prefix, and return an allowlist of non-secret sett
 ## How it is detected
 
 Variables assigned from environment reads whose variable or key name looks like a credential, plus tool arguments named like one (these only count when logged: echoing back what the model supplied is not a leak), reaching a logging call, `print`/`console.log`/`fmt.Print`, or a `return`. Statements that mask, compare or measure the value (`bool(key)`, `key[:4]`, `len(key)`, `key != ""`) are ignored.
+
+## Not reported
+
+Names that describe a credential without holding it: `*_id`, `*_arn`, `*_vendor`, `*_status` and similar.

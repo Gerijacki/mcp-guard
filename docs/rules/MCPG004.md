@@ -47,3 +47,7 @@ Tool parameters (and values assigned from them) reaching `os.system`, `os.popen`
 Parameters typed as numbers, booleans, enums or literals (`n: int`, `z.enum([...])`, `RequireInt`) are not tainted: the schema validates them before the handler runs.
 
 Also reported as critical: an interpreter given the command as a string through an argument list, `subprocess.run(["bash", "-c", cmd])` / `execFile("sh", ["-c", cmd])`, which avoids `shell=True` but is the same bug. A list that starts with a literal program (`cmd = ["git", "log", branch]; subprocess.run(cmd)`) is not "the model chooses the program". An allowlist counts when a membership test mentions the tainted value itself (an unrelated `if k in HEADERS` does not). `osascript -e` runs its argument as AppleScript or JavaScript, so a tainted value inside the script is reported (critical). A value passed after a fixed script (`on run argv`) is not, and neither is a handler that escapes what it puts in the script. Argument injection into fixed programs is [MCPG012](MCPG012.md); helper functions are followed as in [MCPG001](MCPG001.md).
+
+## Not reported
+
+A helper that runs `*cmd` when the caller built the list around a literal program (`["git", "log", ref]`).

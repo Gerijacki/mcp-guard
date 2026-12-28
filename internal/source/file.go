@@ -104,6 +104,12 @@ type Tool struct {
 	BodyStart, BodyEnd int
 	// Dispatcher is true for low-level call_tool handlers that serve many tools.
 	Dispatcher bool
+	// LiteralArgv are the parameters of a helper view that receive a list whose first element,
+	// the program to run, is a literal in the caller.
+	LiteralArgv []string
+	// FixedHost are the parameters of a helper view that receive a URL whose host the caller
+	// wrote: the model only controls what follows it.
+	FixedHost []string
 	// Helper is set on synthetic tools that represent a helper function reached from a tool
 	// with tainted arguments: Name stays the calling tool's, Params are the helper parameters
 	// that receive tainted values, and Guards lists the caller bodies whose guard evidence

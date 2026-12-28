@@ -13,7 +13,7 @@ type fileAccessRule struct{ ext extension }
 
 var (
 	fileWriteSinks = compileByLang(map[source.Language]string{
-		source.Python:     `\.write_(?:text|bytes)\s*\(|\bos\.(?:remove|unlink|rmdir|removedirs|rename|renames|replace|makedirs|mkdir|chmod|chown|truncate|symlink|link)\s*\(|\bshutil\.(?:rmtree|move|copy|copy2|copyfile|copytree|chown)\s*\(|\.(?:unlink|rmdir|touch|mkdir|symlink_to|hardlink_to)\s*\(`,
+		source.Python:     `\.write_(?:text|bytes)\s*\(|\bos\.(?:remove|unlink|rmdir|removedirs|rename|renames|replace|makedirs|mkdir|chmod|chown|truncate|symlink|link)\s*\(|\bshutil\.(?:rmtree|move|copy|copy2|copyfile|copytree|chown)\s*\(|\.(?:unlink|rmdir|mkdir|symlink_to|hardlink_to)\s*\(|\.touch\s*\(\s*(?:\)|mode\s*=|exist_ok\s*=|0o)`,
 		source.TypeScript: `\b(?:writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rmSync|rmdir|rmdirSync|renameSync|createWriteStream|copyFile|copyFileSync|cpSync|mkdirSync|truncateSync|chmod|chmodSync|symlink|symlinkSync|outputFile|outputFileSync|emptyDir|removeSync)\s*\(|\b(?:fs|fsp|fse|fsPromises|promises)\.(?:rm|rename|mkdir|cp|truncate)\s*\(`,
 		source.Go:         `\b(?:os|ioutil)\.(?:WriteFile|Create|OpenFile|Remove|RemoveAll|Rename|Mkdir|MkdirAll|Chmod|Chown|Truncate|Symlink|Link)\s*\(`,
 	})
@@ -32,11 +32,22 @@ var (
 	pathNormalizeRe = regexp.MustCompile(`\.resolve\s*\(|\brealpath\s*\(|\babspath\s*\(|\bnormpath\s*\(|\bpath\.resolve\s*\(|\bpath\.normalize\s*\(|\bfilepath\.(?:Clean|Abs|EvalSymlinks|Join)\s*\(|\brealpathSync\s*\(|\.canonicalize\s*\(`)
 	// Idioms that reduce a value to a single, harmless path component or a rooted clean path.
 	pathSanitizeRe = regexp.MustCompile(`\bbasename\s*\(|\bfilepath\.Base\s*\(|\bPurePath\s*\([^)]*\)\.name\b|\bPath\s*\([^)]*\)\.name\b|\bpath\.parse\s*\([^)]*\)\.base\b|(?:filepath|path)\.(?:Clean|normalize)\s*\(\s*["'/]+\s*(?:\+|["'])`)
-	pathGuardRe    = regexp.MustCompile(`(?i)is_relative_to|commonpath|path\.relative\s*\(|filepath\.IsLocal|filepath\.Rel\s*\(|OpenRoot|OpenInRoot|securejoin|safe_join|secure_filename|sanitize_?(?:file)?_?path|is_?within|is_?inside|is_?sub_?path|ensure_?within|assert_?(?:within|inside)|validate_?path|resolve_?safe|safe_?path|allowed_?(?:dirs?|directories|roots?|paths?)|ALLOWED_(?:DIRS?|DIRECTORIES|ROOTS?|PATHS?)`)
+	pathGuardRe    = regexp.MustCompile(`(?i)is_relative_to|commonpath|path\.relative\s*\(|filepath\.IsLocal|filepath\.Rel\s*\(|OpenRoot|OpenInRoot|securejoin|safe_join|secure_filename|sanitize_?(?:file)?_?path|is_?within|is_?inside|is_?sub_?path|ensure_?within|assert_?(?:within|inside)|validate_?path|validate_\w+_path\s*\(|(?-i:validate[A-Z]\w*Path\s*\()|resolve_?safe|safe_?path|allowed_?(?:dirs?|directories|roots?|paths?)|ALLOWED_(?:DIRS?|DIRECTORIES|ROOTS?|PATHS?)`)
 )
 
 // Node's path.join also collapses "..". Python's os.path.join does not.
 var tsJoinRe = regexp.MustCompile(`\bpath\.(?:posix\.|win32\.)?join\s*\(`)
+
+// A temporary file or directory gets a name the server generates, so the model does not choose
+// its path unless it also chooses the directory (dir=).
+var (
+	pyTempRe    = regexp.MustCompile(`\btempfile\.(?:NamedTemporaryFile|TemporaryFile|SpooledTemporaryFile|TemporaryDirectory|mkstemp|mkdtemp|gettempdir)\s*\(`)
+	pyTempDirRe = regexp.MustCompile(`\bdir\s*=`)
+)
+
+func pathPropagates(_, rhs string, _ *taintSet) bool {
+	return !pyTempRe.MatchString(rhs) || pyTempDirRe.MatchString(rhs)
+}
 
 // pathCleanRe: an assignment whose right-hand side matches it no longer carries taint.
 var pathCleanRe = regexp.MustCompile(pathGuardRe.String() + "|" + pathSanitizeRe.String())
@@ -83,7 +94,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 		}
 		normalized := pathNormalizeRe.MatchString(code) || (f.Language == source.TypeScript && tsJoinRe.MatchString(code))
 		guarded := false
-		walkTaint(f, t, cleanRe, func(st source.Stmt, taint *taintSet) {
+		walkTaintWith(f, t, cleanRe, pathPropagates, func(st source.Stmt, taint *taintSet) {
 			if guarded {
 				return
 			}
