@@ -109,6 +109,7 @@ cases:
     files:
       - "safari.js"
     status: missed
+    cause: sink-not-modelled
     why: "sink not modelled: JavaScript assembled as a string and run through AppleScript"
   - advisory: GHSA-gj7r-p794-hhq5
     repo: kubeshark/kubeshark
@@ -144,6 +145,7 @@ cases:
       - "internal/cmd/helper.go"
       - "internal/persis/file/dag/store.go"
     status: missed
+    cause: flow-not-followed
     why: "the file access is in another Go package, reached through interface methods"
   - advisory: GHSA-vvr2-h2jp-838m
     repo: vitali87/code-graph-rag
@@ -154,6 +156,7 @@ cases:
     files:
       - "codebase_rag/mcp/tools.py"
     status: missed
+    cause: entry-not-found
     why: "tools are registered through the project's own registry, not an SDK API"
   - advisory: GHSA-r57g-mc79-8hj2
     repo: djust-org/djust
@@ -264,6 +267,7 @@ cases:
       - "src/utils/safe-exec.ts"
       - "src/validation/tool-schemas.ts"
     status: missed
+    cause: flow-not-followed
     why: "the command runs in an instance method (object.run), which is not resolved"
   - advisory: GHSA-h9f9-h6gm-wc85
     repo: flytohub/flyto-core
@@ -310,6 +314,7 @@ cases:
       - "doris_mcp_server/utils/security_analytics_tools.py"
       - "doris_mcp_server/utils/sql_security_utils.py"
     status: missed
+    cause: flow-not-followed
     why: "the query is built in manager classes reached through instance methods"
   - advisory: GHSA-vcv2-r9jh-99m5
     repo: ruvnet/agentic-flow
@@ -385,6 +390,7 @@ cases:
     files:
       - "src/index.ts"
     status: missed
+    cause: not-exploitable
     why: "the parameter is declared z.number(), so the SDK rejects a payload before the handler runs"
   - advisory: GHSA-gjv4-ghm7-q58q
     repo: Flux159/mcp-server-kubernetes
@@ -454,7 +460,8 @@ cases:
     files:
       - "src/mcp_shell_server/command_validator.py"
     status: missed
-    why: "not analyzed yet"
+    cause: flawed-guard
+    why: "the allowlisted git accepts -c keys that run commands, and the denylist covers three of them"
   - advisory: GHSA-qwwm-vrm9-4mw8
     repo: bvisible/mcp-ssh-manager
     commit: 34f603b9d5316dd0eea2b6c4d0055423a2f7f458
@@ -524,7 +531,8 @@ cases:
       - "src/utils/getGitHandler.ts"
       - "src/utils/githubProvider/cliProvider.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: entry-not-found
+    why: "tools are dispatched through the project's own registry (getTool(name).handler)"
   - advisory: GHSA-798p-78g2-v556
     repo: ondata/ckan-mcp-server
     commit: 129ba172ec15429347ea1faf5c919af730720370
@@ -538,7 +546,8 @@ cases:
       - "src/utils/http.ts"
       - "src/worker.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flawed-guard
+    why: "the SSRF guard checks the host name and never resolves it"
   - advisory: GHSA-cv3r-c5h8-f4g5
     repo: zereight/gitlab-mcp
     commit: c2577169b21d62197f767895fe97651ffb2d7443
@@ -550,7 +559,8 @@ cases:
       - "schemas.ts"
       - "tools/registry.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "a parsed copy of the arguments is passed from a switch to a function that reads the file"
   - advisory: GHSA-f5pj-2738-996m
     repo: sonirico/mcp-shell
     commit: c30862f783c77671eade1affcb3df4b3cd1f2656
@@ -605,7 +615,8 @@ cases:
       - "src/tools/snapshot.ts"
       - "src/utils/files.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flawed-guard
+    why: "the containment check does not resolve symbolic links"
   - advisory: GHSA-pqh8-p93p-2rx7
     repo: dynatrace-oss/dynatrace-mcp
     commit: 35db4695ce24f19d5326edee5a86e9ba39e13f69
@@ -620,7 +631,8 @@ cases:
       - "src/capabilities/list-vulnerabilities.ts"
       - "src/utils/dql-sanitize.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "the query language is DQL, built by hand"
   - advisory: GHSA-f7wf-v2vw-mpcx
     repo: mkreyman/mcp-memory-keeper
     commit: dd53a8fe8941fb1a5b98deffa19d7ccc655961ac
@@ -644,7 +656,8 @@ cases:
       - "meta_ads_mcp/__init__.py"
       - "meta_ads_mcp/core/utils.py"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "the URL is fetched by a helper imported from another module"
   - advisory: GHSA-wmg3-h8mf-wgvr
     repo: Flux159/mcp-server-kubernetes
     commit: 662a19193fa79de1e4fa4f53faa25191c41481dc
@@ -654,7 +667,8 @@ cases:
     files:
       - "src/tools/port_forward.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "argv is built with push() and passed to the function that spawns kubectl"
   - advisory: GHSA-hxpf-9xvq-wph8
     repo: Labs64/NetLicensing-MCP
     commit: 8f01239a8016befa31a4e4a90ecb6599763371b8
@@ -664,7 +678,8 @@ cases:
     files:
       - "src/netlicensing_mcp/client.py"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "traversal in the path of a REST URL, not in the file system"
   - advisory: GHSA-8g7g-hmwm-6rv2
     repo: czlonkowski/n8n-mcp
     commit: fefa2d9b3908f88ebb060cac28af453c612a7668
@@ -692,7 +707,8 @@ cases:
       - "src/index.ts"
       - "test-token.js"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "a dispatcher passes the arguments object to private methods"
   - advisory: GHSA-j98m-w3xp-9f56
     repo: haris-musa/excel-mcp-server
     commit: de4dc75f6ba629ccd2e097f5963235846be622e6
@@ -702,7 +718,8 @@ cases:
     files:
       - "src/excel_mcp/server.py"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "the file is written by openpyxl's Workbook.save"
   - advisory: GHSA-wx4p-jr66-jfp9
     repo: Nor2-io/heim-mcp
     commit: 3c08b7234b902b467adb7e888a5119104401a44c
@@ -736,7 +753,8 @@ cases:
     files:
       - "src/index.js"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "a dispatcher passes the arguments object to a method"
   - advisory: GHSA-3p2m-h2v6-g9mx
     repo: mobile-next/mobile-mcp
     commit: bf1a0bd0c7964cb775feefba730987786ceb61f7
@@ -749,15 +767,18 @@ cases:
     status: missed
     why: "holdout case: not analyzed, so that it can measure how improvements generalize"
   - advisory: GHSA-3xm7-qw7j-qc8v
-    repo: kysely-org/kysely
-    commit: 4f43c7d2280eabb586d1db4b4ae1361aa99eca3f
+    # The advisory links a commit of an unrelated repository (kysely-org/kysely), so the
+    # case points at the commit of the advisory's own repository that fixed it.
+    repo: ondata/ckan-mcp-server
+    commit: 33157992d8d30329158cd69d5b8b32d7654af29f
     language: typescript
     rule: MCPG009
     summary: "SSRF in @aborruso/ckan-mcp-server via base_url allows access to internal networks"
     files:
-      - "src/query-compiler/default-query-compiler.ts"
+      - "src/tools/sparql.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "the URL is fetched by a helper of the same file, and the value is lost on the way"
   - advisory: GHSA-vjqx-cfc4-9h6v
     repo: modelcontextprotocol/servers
     commit: dcb47d2d94a3a33340053d2df550ae68d2795a3f
@@ -767,7 +788,8 @@ cases:
     files:
       - "src/git/src/mcp_server_git/server.py"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "GitPython's index.add takes paths outside the repository"
   - advisory: GHSA-8jx2-rhfh-q928
     repo: Coding-Solo/godot-mcp
     commit: 90b907a472e343eb3807a49cb13f82e4c7b12731
@@ -787,7 +809,8 @@ cases:
     files:
       - "src/git/src/mcp_server_git/server.py"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "GitPython's Repo.init creates a repository at any path"
   - advisory: GHSA-wvxp-jp4w-w8wg
     repo: Flux159/mcp-server-kubernetes
     commit: 25c01dd171ecc07126cb95ccadca2e0ccf56bafb
@@ -798,7 +821,8 @@ cases:
       - "src/index.ts"
       - "src/tools/exec_in_pod.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: sink-not-modelled
+    why: "the command runs through the Kubernetes Exec API"
   - advisory: GHSA-gxw4-4fc5-9gr5
     repo: GLips/Figma-Context-MCP
     commit: 5b0d10e76eafafe972dddc40bfb601b50d5953f0
@@ -835,7 +859,8 @@ cases:
     files:
       - "src/package-docs-server.ts"
     status: missed
-    why: "not analyzed yet"
+    cause: flow-not-followed
+    why: "a dispatcher passes the arguments object to private methods"
   - advisory: GHSA-xj5p-8h7g-76m7
     repo: translated/lara-mcp
     commit: ab6ddeb55ab87c0df28822f968b7e24364ca02c5

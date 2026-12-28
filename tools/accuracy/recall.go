@@ -4,10 +4,12 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -39,6 +41,39 @@ type recallCase struct {
 	// Unrelated are findings of the same rule in the fixed files that are another issue.
 	Unrelated []match `yaml:"unrelated,omitempty"`
 	Why       string  `yaml:"why,omitempty"` // why a missed case is missed
+	// Cause classifies a missed dev case; see causes.
+	Cause string `yaml:"cause,omitempty"`
+}
+
+// causes is the closed list of reasons a flaw is missed, so that they can be counted and
+// the most frequent one worked on first.
+var causes = map[string]string{
+	"flow-not-followed": "the sink is modelled, but the scanner loses the value on the way to it",
+	"sink-not-modelled": "the dangerous operation is one no rule knows",
+	"entry-not-found":   "the tool or handler that receives the input is not recognised",
+	"flawed-guard":      "the code checks the value, and the check is wrong or incomplete",
+	"beyond-static":     "telling the flaw apart needs knowledge the source does not contain",
+	"not-exploitable":   "the input cannot carry an attack at this commit",
+}
+
+// checkCause reports what is wrong with a case's cause. Holdout cases must have none: a
+// cause there means that somebody read the code.
+func checkCause(c recallCase) string {
+	switch {
+	case c.Status != "missed":
+		if c.Cause != "" {
+			return c.Advisory + ": a detected case has no cause"
+		}
+	case setOf(c.Repo) == "holdout":
+		if c.Cause != "" {
+			return c.Advisory + ": holdout cases are not analysed, so they have no cause"
+		}
+	case c.Cause == "":
+		return c.Advisory + ": a missed dev case needs a cause"
+	case causes[c.Cause] == "":
+		return c.Advisory + ": unknown cause " + strconv.Quote(c.Cause)
+	}
+	return ""
 }
 
 type match struct {
@@ -111,6 +146,7 @@ func runRecall(path, workdir, summaryPath string) error {
 		}
 	}
 	var failures []string
+	byCause := map[string]int{}
 	for _, c := range rf.Cases {
 		dir := filepath.Join(workdir, strings.ReplaceAll(c.Repo, "/", "_")+"_"+c.Commit[:min(8, len(c.Commit))])
 		if err := checkout(dir, "https://github.com/"+c.Repo+".git", c.Commit); err != nil {
@@ -121,8 +157,13 @@ func runRecall(path, workdir, summaryPath string) error {
 			return fmt.Errorf("%s: %w", c.Advisory, err)
 		}
 		hit, problem := judge(c, fs)
-		if problem != "" {
-			failures = append(failures, problem)
+		for _, p := range []string{problem, checkCause(c)} {
+			if p != "" {
+				failures = append(failures, p)
+			}
+		}
+		if c.Cause != "" {
+			byCause[c.Cause]++
 		}
 		for _, key := range []string{"total", "set: " + setOf(c.Repo), "rule: " + c.Rule, "language: " + c.Language} {
 			add(key, hit)
@@ -141,6 +182,11 @@ func runRecall(path, workdir, summaryPath string) error {
 		s := scores[k]
 		fmt.Fprintf(&report, "| %s | %d | %d | %.0f%% |\n", k, s.hit, s.total, 100*float64(s.hit)/float64(s.total))
 		fmt.Printf("  %-22s %d/%d\n", k, s.hit, s.total)
+	}
+	report.WriteString("\n| Cause of a miss (dev) | Cases |\n|---|---|\n")
+	for _, k := range slices.Sorted(maps.Keys(byCause)) {
+		fmt.Fprintf(&report, "| %s | %d |\n", k, byCause[k])
+		fmt.Printf("  cause: %-20s %d\n", k, byCause[k])
 	}
 	if summaryPath != "" {
 		if err := appendFile(summaryPath, report.String()); err != nil {
