@@ -120,10 +120,30 @@ func FuncNames(fn source.Func) []string {
 	return names
 }
 
+// callMatches is FindAllStringSubmatchIndex for the call patterns, which consume the character
+// before a name: the "(" of one call must still be there for a call nested directly in it.
+func callMatches(re *regexp.Regexp, s string) [][]int {
+	var out [][]int
+	for from := 0; from < len(s); {
+		m := re.FindStringSubmatchIndex(s[from:])
+		if m == nil {
+			break
+		}
+		for i := range m {
+			if m[i] >= 0 {
+				m[i] += from
+			}
+		}
+		out = append(out, m)
+		from = m[1] - 1 // the "("
+	}
+	return out
+}
+
 // methodCalls finds the calls on objects whose class is known, as (name, offset of "(") with
 // name in the Class.method form. current is the class of the code being walked, if any.
 func methodCalls(f *source.File, stmt, current string) (names []string, parens []int) {
-	for _, m := range methodCallRe.FindAllStringSubmatchIndex(stmt, -1) {
+	for _, m := range callMatches(methodCallRe, stmt) {
 		receiver, method := stmt[m[2]:m[3]], stmt[m[4]:m[5]]
 		class := f.Types[receiver]
 		switch {
@@ -262,7 +282,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		validated := validationRe.MatchString(st.Text)
 		var names []string
 		var parens []int
-		for _, m := range re.FindAllStringSubmatchIndex(st.Text, -1) {
+		for _, m := range callMatches(re, st.Text) {
 			names, parens = append(names, st.Text[m[2]:m[3]]), append(parens, m[1]-1)
 		}
 		if f.Language != source.Go { // goCallRe already matches any receiver
