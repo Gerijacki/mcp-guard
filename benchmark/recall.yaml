@@ -109,8 +109,8 @@ cases:
     files:
       - "safari.js"
     status: missed
-    cause: sink-not-modelled
-    why: "sink not modelled: JavaScript assembled as a string and run through AppleScript"
+    cause: flawed-guard
+    why: "the argument is escaped for a JavaScript string by quoting quotes and not backslashes"
   - advisory: GHSA-gj7r-p794-hhq5
     repo: kubeshark/kubeshark
     commit: ed9ce1b561c11b0debf986bd40b76ece6d15c893
