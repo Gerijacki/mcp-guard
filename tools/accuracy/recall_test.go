@@ -40,6 +40,34 @@ func TestJudgeCase(t *testing.T) {
 	}
 }
 
+func TestCheckCause(t *testing.T) {
+	// The split is by repository, so these two names are fixed examples of each side.
+	dev, holdout := "", ""
+	for _, r := range []string{"a/a", "b/b", "c/c", "d/d", "e/e", "f/f", "g/g", "h/h"} {
+		if setOf(r) == "dev" {
+			dev = r
+		} else {
+			holdout = r
+		}
+	}
+	cases := []struct {
+		name, repo, status, cause, want string
+	}{
+		{"missed dev case with a known cause", dev, "missed", "flow-not-followed", ""},
+		{"missed dev case without a cause", dev, "missed", "", "needs a cause"},
+		{"unknown cause", dev, "missed", "bad-luck", "unknown cause"},
+		{"holdout is not analysed", holdout, "missed", "", ""},
+		{"a cause on holdout means it was read", holdout, "missed", "flow-not-followed", "holdout"},
+		{"detected case has no cause", dev, "detected", "flow-not-followed", "detected"},
+	}
+	for _, c := range cases {
+		got := checkCause(recallCase{Advisory: "GHSA-x", Repo: c.repo, Status: c.status, Cause: c.cause})
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%s: checkCause = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestRecallSet(t *testing.T) {
 	// The split is by repository so that two advisories of one code base cannot end up on
 	// both sides of it.
