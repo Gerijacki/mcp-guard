@@ -1,0 +1,368 @@
+package scanner
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/Gerijacki/mcp-guard/internal/finding"
+	"github.com/Gerijacki/mcp-guard/internal/rules"
+)
+
+// The detection matrix crosses vulnerability classes with the ways a tool parameter can
+// reach the sink, in each language. Every cell is a server that must be reported and a twin,
+// with the same shape and a safe sink, that must stay quiet. Cells the engine cannot handle
+// yet are listed in matrixGaps: the test fails when one starts passing, so the list only
+// shrinks on purpose.
+
+type sinkPair struct{ rule, vulnerable, safe string }
+
+// Sinks use a variable called input and return a value.
+var pySinks = map[string]sinkPair{
+	"file": {"MCPG001", `return open(input).read()`, `path = os.path.realpath(os.path.join("/data", input))
+if not path.startswith("/data/"):
+    raise ValueError("outside")
+return open(path).read()`},
+	"command": {"MCPG004", `return subprocess.check_output("ls " + input, shell=True)`, `return subprocess.check_output(["ls", "--", input])`},
+	"sql":     {"MCPG005", `return db.execute(f"SELECT * FROM t WHERE n = '{input}'")`, `return db.execute("SELECT * FROM t WHERE n = ?", (input,))`},
+	"ssrf": {"MCPG009", `return requests.get(input).text`, `if urlparse(input).hostname not in ALLOWED_HOSTS:
+    raise ValueError("host")
+return requests.get(input).text`},
+	"deserialization": {"MCPG010", `return pickle.loads(base64.b64decode(input))`, `return json.loads(input)`},
+}
+
+var tsSinks = map[string]sinkPair{
+	"file": {"MCPG001", `return fs.readFileSync(input, "utf8");`, `const resolved = path.resolve("/data", input);
+if (!resolved.startsWith("/data/")) throw new Error("outside");
+return fs.readFileSync(resolved, "utf8");`},
+	"command": {"MCPG004", `return execSync("ls " + input).toString();`, `return execFileSync("ls", ["--", input]).toString();`},
+	"sql":     {"MCPG005", "return db.query(`SELECT * FROM t WHERE n = '${input}'`);", `return db.query("SELECT * FROM t WHERE n = ?", [input]);`},
+	"ssrf": {"MCPG009", `return fetch(input);`, `if (!ALLOWED_HOSTS.has(new URL(input).hostname)) throw new Error("host");
+return fetch(input);`},
+	"deserialization": {"MCPG010", `return require(input);`, `return JSON.parse(input);`},
+}
+
+var goSinks = map[string]sinkPair{
+	"file": {"MCPG001", `b, _ := os.ReadFile(input)
+return string(b)`, `resolved := filepath.Join("/data", input)
+if !strings.HasPrefix(resolved, "/data/") {
+	return ""
+}
+b, _ := os.ReadFile(resolved)
+return string(b)`},
+	"command": {"MCPG004", `out, _ := exec.Command("sh", "-c", "ls "+input).Output()
+return string(out)`, `out, _ := exec.Command("ls", "--", input).Output()
+return string(out)`},
+	"sql": {"MCPG005", `rows, _ := db.Query("SELECT * FROM t WHERE n = '" + input + "'")
+return fmt.Sprint(rows)`, `rows, _ := db.Query("SELECT * FROM t WHERE n = ?", input)
+return fmt.Sprint(rows)`},
+	"ssrf": {"MCPG009", `resp, _ := http.Get(input)
+return resp.Status`, `u, err := url.Parse(input)
+if err != nil || !allowedHosts[u.Hostname()] {
+	return ""
+}
+resp, _ := http.Get(input)
+return resp.Status`},
+}
+
+// indent prefixes every line of code.
+func indent(code, prefix string) string {
+	return prefix + strings.ReplaceAll(code, "\n", "\n"+prefix)
+}
+
+const pyHeader = `import base64, json, os, pickle, subprocess
+from urllib.parse import urlparse
+import requests
+from mcp.server.fastmcp import FastMCP
+
+mcp = FastMCP("m")
+`
+
+func pyHandler(body string) string {
+	return "\n@mcp.tool()\ndef run_tool(input: str):\n" + indent(body, "    ") + "\n"
+}
+
+// pyShapes returns the files of a server whose tool reaches sink in the given way.
+var pyShapes = map[string]func(sink string) map[string]string{
+	"direct": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + pyHandler(s)}
+	},
+	"helper": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\ndef work(input):\n" + indent(s, "    ") + "\n" + pyHandler("return work(input)")}
+	},
+	"other-file": func(s string) map[string]string {
+		return map[string]string{
+			"helpers.py": "import base64, json, os, pickle, subprocess\nfrom urllib.parse import urlparse\nimport requests\n\ndef work(input):\n" + indent(s, "    ") + "\n",
+			"server.py":  pyHeader + "from helpers import work\n" + pyHandler("return work(input)"),
+		}
+	},
+	"static-method": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\nclass Worker:\n    @staticmethod\n    def work(input):\n" + indent(s, "        ") + "\n" + pyHandler("return Worker.work(input)")}
+	},
+	"instance-method": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\nclass Worker:\n    def work(self, input):\n" + indent(s, "        ") + "\n\nworker = Worker()\n" + pyHandler("return worker.work(input)")}
+	},
+	"imported-instance": func(s string) map[string]string {
+		return map[string]string{
+			"worker.py": "import base64, json, os, pickle, subprocess\nfrom urllib.parse import urlparse\nimport requests\n\nclass Worker:\n    def work(self, input):\n" + indent(s, "        ") + "\n",
+			"server.py": pyHeader + "from worker import Worker\n\nworker = Worker()\n" + pyHandler("return worker.work(input)"),
+		}
+	},
+	"field-method": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\nclass Worker:\n    def work(self, input):\n" + indent(s, "        ") +
+			"\n\nclass Service:\n    def __init__(self):\n        self.worker = Worker()\n\n    def handle(self, input):\n        return self.worker.work(input)\n\nservice = Service()\n" +
+			pyHandler("return service.handle(input)")}
+	},
+	"through-object": func(s string) map[string]string {
+		return map[string]string{"server.py": pyHeader + "\ndef work(options):\n    input = options[\"value\"]\n" + indent(s, "    ") + "\n" +
+			pyHandler("options = {\"value\": input}\nreturn work(options)")}
+	},
+}
+
+const tsHeader = `import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { execSync, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+const server = new McpServer({ name: "m", version: "1.0.0" });
+`
+
+const tsImports = `import { execSync, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+`
+
+func tsTool(body string) string {
+	return "\nserver.tool(\"run_tool\", \"Run\", { input: z.string() }, async ({ input }) => {\n" + indent(body, "  ") + "\n});\n"
+}
+
+func tsFunc(head, body string) string { return head + " {\n" + indent(body, "  ") + "\n}\n" }
+
+var tsShapes = map[string]func(sink string) map[string]string{
+	"direct": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + tsTool(s)}
+	},
+	"helper": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + tsFunc("\nfunction work(input: string)", s) + tsTool("return work(input);")}
+	},
+	"other-file": func(s string) map[string]string {
+		return map[string]string{
+			"helpers.ts": tsImports + tsFunc("\nexport function work(input: string)", s),
+			"server.ts":  tsHeader + "import { work } from \"./helpers.js\";\n" + tsTool("return work(input);"),
+		}
+	},
+	"static-method": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + "\nclass Worker {\n" + indent(tsFunc("static work(input: string)", s), "  ") + "\n}\n" + tsTool("return Worker.work(input);")}
+	},
+	"instance-method": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + "\nclass Worker {\n" + indent(tsFunc("work(input: string)", s), "  ") + "\n}\nconst worker = new Worker();\n" + tsTool("return worker.work(input);")}
+	},
+	"imported-instance": func(s string) map[string]string {
+		return map[string]string{
+			"worker.ts": tsImports + "\nexport class Worker {\n" + indent(tsFunc("async work(input: string)", s), "  ") + "\n}\n",
+			"server.ts": tsHeader + "import { Worker } from \"./worker.js\";\nconst worker = new Worker();\n" + tsTool("return worker.work(input);"),
+		}
+	},
+	"field-method": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + "\nclass Worker {\n" + indent(tsFunc("work(input: string)", s), "  ") +
+			"\n}\nclass Service {\n  private worker = new Worker();\n  handle(input: string) {\n    return this.worker.work(input);\n  }\n}\nconst service = new Service();\n" +
+			tsTool("return service.handle(input);")}
+	},
+	"through-object": func(s string) map[string]string {
+		return map[string]string{"server.ts": tsHeader + tsFunc("\nfunction work({ input }: { input: string })", s) +
+			tsTool("const options = { input };\nreturn work(options);")}
+	},
+}
+
+const goImports = `package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+)
+
+var db *sql.DB
+`
+
+func goServer(call, setup string) string {
+	return `
+func main() {
+	s := server.NewMCPServer("m", "1.0.0")
+` + setup + `	s.AddTool(mcp.NewTool("run_tool", mcp.WithDescription("Run"), mcp.WithString("input", mcp.Required())), handle)
+}
+
+func handle(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	input, err := req.RequireString("input")
+	if err != nil {
+		return nil, err
+	}
+` + indent(call, "\t") + "\n}\n"
+}
+
+const goReturn = "return mcp.NewToolResultText(out), nil"
+
+func goFunc(head, body string) string {
+	return "\n" + head + " string {\n" + indent(body, "\t") + "\n}\n"
+}
+
+var goShapes = map[string]func(sink string) map[string]string{
+	"direct": func(s string) map[string]string {
+		body := "out := func() string {\n" + indent(s, "\t") + "\n}()\n" + goReturn
+		return map[string]string{"main.go": goImports + goServer(body, "")}
+	},
+	"helper": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + goServer("out := work(input)\n"+goReturn, "") + goFunc("func work(input string)", s)}
+	},
+	"other-file": func(s string) map[string]string {
+		return map[string]string{
+			"main.go": goImports + goServer("out := work(input)\n"+goReturn, ""),
+			"work.go": goImports + goFunc("func work(input string)", s),
+		}
+	},
+	"instance-method": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + "\ntype Worker struct{}\n" + goFunc("func (w *Worker) Work(input string)", s) +
+			goServer("w := &Worker{}\nout := w.Work(input)\n"+goReturn, "")}
+	},
+	"imported-instance": func(s string) map[string]string {
+		return map[string]string{
+			"main.go": goImports + "\nvar worker = &Worker{}\n" + goServer("out := worker.Work(input)\n"+goReturn, ""),
+			"work.go": goImports + "\ntype Worker struct{}\n" + goFunc("func (w *Worker) Work(input string)", s),
+		}
+	},
+	"field-method": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + "\ntype Worker struct{}\n" + goFunc("func (w *Worker) Work(input string)", s) +
+			"\ntype Service struct{ worker *Worker }\n" + goFunc("func (s *Service) Handle(input string)", "return s.worker.Work(input)") +
+			"\nvar service = &Service{worker: &Worker{}}\n" + goServer("out := service.Handle(input)\n"+goReturn, "")}
+	},
+	"interface-method": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + "\ntype Doer interface{ Work(input string) string }\ntype Worker struct{}\n" +
+			goFunc("func (w *Worker) Work(input string)", s) + "\nvar doer Doer = &Worker{}\n" + goServer("out := doer.Work(input)\n"+goReturn, "")}
+	},
+	"through-object": func(s string) map[string]string {
+		return map[string]string{"main.go": goImports + "\ntype options struct{ value string }\n" +
+			goFunc("func work(o options)", "input := o.value\n"+s) + goServer("o := options{value: input}\nout := work(o)\n"+goReturn, "")}
+	},
+}
+
+// matrixGaps are the vulnerable cells that are not reported yet.
+var matrixGaps = []string{
+	"python/command/field-method",
+	"python/command/imported-instance",
+	"python/command/instance-method",
+	"python/command/static-method",
+	"python/deserialization/field-method",
+	"python/deserialization/imported-instance",
+	"python/deserialization/instance-method",
+	"python/deserialization/static-method",
+	"python/file/field-method",
+	"python/file/imported-instance",
+	"python/file/instance-method",
+	"python/file/static-method",
+	"python/sql/field-method",
+	"python/sql/imported-instance",
+	"python/sql/instance-method",
+	"python/sql/static-method",
+	"python/ssrf/field-method",
+	"python/ssrf/imported-instance",
+	"python/ssrf/instance-method",
+	"python/ssrf/static-method",
+	"typescript/command/field-method",
+	"typescript/command/imported-instance",
+	"typescript/command/instance-method",
+	"typescript/deserialization/field-method",
+	"typescript/deserialization/imported-instance",
+	"typescript/deserialization/instance-method",
+	"typescript/file/field-method",
+	"typescript/file/imported-instance",
+	"typescript/file/instance-method",
+	"typescript/sql/field-method",
+	"typescript/sql/imported-instance",
+	"typescript/sql/instance-method",
+	"typescript/ssrf/field-method",
+	"typescript/ssrf/imported-instance",
+	"typescript/ssrf/instance-method",
+}
+
+// matrixNoise are the safe cells that are reported anyway.
+var matrixNoise = []string{
+	"go/file/direct",
+	"go/file/field-method",
+	"go/file/helper",
+	"go/file/imported-instance",
+	"go/file/instance-method",
+	"go/file/interface-method",
+	"go/file/other-file",
+	"go/file/through-object",
+}
+
+func TestDetectionMatrix(t *testing.T) {
+	languages := map[string]struct {
+		sinks  map[string]sinkPair
+		shapes map[string]func(string) map[string]string
+	}{
+		"python":     {pySinks, pyShapes},
+		"typescript": {tsSinks, tsShapes},
+		"go":         {goSinks, goShapes},
+	}
+	reports := func(t *testing.T, files map[string]string, rule string) bool {
+		t.Helper()
+		dir := t.TempDir()
+		for name, content := range files {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := Scan(Options{Root: dir, Rules: rules.Builtin()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(res.Findings, func(f finding.Finding) bool { return f.RuleID == rule })
+	}
+	var gaps, noise []string
+	total := 0
+	for lang, l := range languages {
+		for class, pair := range l.sinks {
+			for shape, build := range l.shapes {
+				cell := lang + "/" + class + "/" + shape
+				total++
+				if !reports(t, build(pair.vulnerable), pair.rule) {
+					gaps = append(gaps, cell)
+				}
+				if reports(t, build(pair.safe), pair.rule) {
+					noise = append(noise, cell)
+				}
+			}
+		}
+	}
+	sort.Strings(gaps)
+	sort.Strings(noise)
+	t.Logf("detected %d of %d vulnerable cells; %d safe cells reported", total-len(gaps), total, len(noise))
+	compare := func(name string, got, want []string) {
+		for _, c := range got {
+			if !slices.Contains(want, c) {
+				t.Errorf("%s: new entry %q", name, c)
+			}
+		}
+		for _, c := range want {
+			if !slices.Contains(got, c) {
+				t.Errorf("%s: %q passes now, remove it from the list", name, c)
+			}
+		}
+	}
+	compare("matrixGaps", gaps, matrixGaps)
+	compare("matrixNoise", noise, matrixNoise)
+}
