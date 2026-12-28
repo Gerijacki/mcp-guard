@@ -6,7 +6,7 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 22 of 64 (34%) |
+| Vulnerabilities from published advisories | 23 of 64 (36%) |
 | The same, on repositories never used to tune the rules | 3 of 29 (10%) |
 | Real findings among those reported on 23 pinned repositories | 63 of 63 (100%) |
 
@@ -22,23 +22,23 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 |---|---|
 | go | 3 of 9 (33%) |
 | python | 5 of 16 (31%) |
-| typescript | 14 of 39 (36%) |
+| typescript | 15 of 39 (38%) |
 
 | Rule | Detected |
 |---|---|
-| MCPG001 | 6 of 21 (29%) |
+| MCPG001 | 7 of 21 (33%) |
 | MCPG004 | 11 of 29 (38%) |
 | MCPG005 | 1 of 4 (25%) |
 | MCPG009 | 4 of 8 (50%) |
 | MCPG012 | 0 of 2 (0%) |
 
-Dev set: 19 of 35 (54%). Held out: 3 of 29 (10%).
+Dev set: 20 of 35 (57%). Held out: 3 of 29 (10%).
 
 ## Why advisories are missed (dev set)
 
 | Cause | Meaning | Cases |
 |---|---|---|
-| `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 7 |
+| `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 6 |
 | `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 4 |
 | `entry-not-found` | the tool or handler that receives the input is not recognised | 2 |
 | `sink-not-modelled` | the dangerous operation is one no rule knows | 2 |
@@ -74,6 +74,7 @@ Rules without a labelled finding on these repositories are not listed.
 | [GHSA-6f6r-m9pv-67jw](https://github.com/advisories/GHSA-6f6r-m9pv-67jw) | joshuayoes/ios-simulator-mcp | MCPG004 |
 | [GHSA-frq9-3hp2-xvxg](https://github.com/advisories/GHSA-frq9-3hp2-xvxg) | zcaceres/markdownify-mcp | MCPG009 |
 | [GHSA-q433-mp6c-8v4f](https://github.com/advisories/GHSA-q433-mp6c-8v4f) | StacklokLabs/sqlite-mcp | MCPG005 |
+| [GHSA-cv3r-c5h8-f4g5](https://github.com/advisories/GHSA-cv3r-c5h8-f4g5) | zereight/gitlab-mcp | MCPG001 |
 | [GHSA-xm98-3vcf-fph7](https://github.com/advisories/GHSA-xm98-3vcf-fph7) | IBM/mcp-context-forge | MCPG004 |
 | [GHSA-86hp-qxqp-w9wv](https://github.com/advisories/GHSA-86hp-qxqp-w9wv) | VetCoders/mcp-server-semgrep | MCPG004 |
 | [GHSA-j98m-w3xp-9f56](https://github.com/advisories/GHSA-j98m-w3xp-9f56) | haris-musa/excel-mcp-server | MCPG001 |
@@ -102,7 +103,6 @@ Held-out misses are not listed: nobody reads them, so that they stay a fair test
 | [GHSA-56qh-7rgp-wfgr](https://github.com/advisories/GHSA-56qh-7rgp-wfgr) | tumf/mcp-shell-server | MCPG004 | `flawed-guard` |
 | [GHSA-jq3q-62jc-fqq9](https://github.com/advisories/GHSA-jq3q-62jc-fqq9) | Orcus2021/code-review-mcp-server | MCPG004 | `entry-not-found` |
 | [GHSA-798p-78g2-v556](https://github.com/advisories/GHSA-798p-78g2-v556) | ondata/ckan-mcp-server | MCPG009 | `flawed-guard` |
-| [GHSA-cv3r-c5h8-f4g5](https://github.com/advisories/GHSA-cv3r-c5h8-f4g5) | zereight/gitlab-mcp | MCPG001 | `flow-not-followed` |
 | [GHSA-8qf9-62x2-82pp](https://github.com/advisories/GHSA-8qf9-62x2-82pp) | ChromeDevTools/chrome-devtools-mcp | MCPG001 | `flawed-guard` |
 | [GHSA-pqh8-p93p-2rx7](https://github.com/advisories/GHSA-pqh8-p93p-2rx7) | dynatrace-oss/dynatrace-mcp | MCPG005 | `sink-not-modelled` |
 | [GHSA-45gf-fjxp-cjpq](https://github.com/advisories/GHSA-45gf-fjxp-cjpq) | pipeboard-co/meta-ads-mcp | MCPG009 | `flow-not-followed` |

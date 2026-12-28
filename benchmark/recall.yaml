@@ -560,9 +560,13 @@ cases:
       - "index.ts"
       - "schemas.ts"
       - "tools/registry.ts"
-    status: missed
-    cause: flow-not-followed
-    why: "a parsed copy of the arguments is passed from a switch to a function that reads the file"
+    status: detected
+    match:
+      file: "index.ts"
+      tool: "CallToolRequestSchema handler (via handleToolCall) → markdownUpload"
+    unrelated:
+      - file: "index.ts"
+        tool: "CallToolRequestSchema handler (via handleToolCall) → downloadJobArtifacts"
   - advisory: GHSA-f5pj-2738-996m
     repo: sonirico/mcp-shell
     commit: c30862f783c77671eade1affcb3df4b3cd1f2656

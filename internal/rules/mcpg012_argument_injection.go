@@ -67,7 +67,7 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		if guardRe.MatchString(f.CodeText(t)) {
+		if mentions(f, guardRe, t) {
 			continue
 		}
 		lists := map[string]string{} // list variables: cmd = ["git", "log", branch]

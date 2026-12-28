@@ -81,7 +81,7 @@ func (r deserializationRule) CheckTools(f *source.File, tools []source.Tool) []f
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		if guardRe.MatchString(f.CodeText(t)) {
+		if mentions(f, guardRe, t) {
 			continue
 		}
 		walkTaint(f, t, nil, func(st source.Stmt, taint *taintSet) {

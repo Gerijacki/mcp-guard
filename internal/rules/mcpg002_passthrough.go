@@ -50,7 +50,7 @@ func (r passthroughRule) Check(f *source.File) []finding.Finding {
 	}
 	var out []finding.Finding
 	for _, t := range toolBodies(f) {
-		if untrustedMarkerRe.MatchString(f.CodeText(t)) {
+		if mentions(f, untrustedMarkerRe, t) {
 			continue
 		}
 		// Follow the fetched value: a fetch only matters when what it returned (or something

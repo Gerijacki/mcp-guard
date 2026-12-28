@@ -24,10 +24,43 @@ type valueGuard struct {
 // fieldOfRe matches reading a field of a variable: args.url, args["url"], args.get("url").
 var fieldOfRe = regexp.MustCompile(`^(?:await\s+)?([A-Za-z_$][\w$]*)\s*(?:\?\.|\.|\[)[\w$."'\[\]?]*(?:\([^()]*\))?\s*(?:(?:\|\||\?\?|or\b)\s*[\w"'\[\]{}]*)?\s*;?$`)
 
+// callerMatches is re.MatchString for the code of a caller, remembered per file: every
+// helper of a large dispatcher is checked against the same, long, body.
+func callerMatches(f *source.File, re *regexp.Regexp, code string) bool {
+	type key struct{ pattern, code string }
+	seen, ok := f.Cache["callerMatches"].(map[key]bool)
+	if !ok {
+		if f.Cache == nil {
+			f.Cache = map[string]any{}
+		}
+		seen = map[key]bool{}
+		f.Cache["callerMatches"] = seen
+	}
+	k := key{re.String(), code}
+	match, ok := seen[k]
+	if !ok {
+		match = re.MatchString(code)
+		seen[k] = match
+	}
+	return match
+}
+
+// mentions reports whether re matches the code of t or what its callers check, without
+// building the two into one string for every helper view as CodeText does.
+func mentions(f *source.File, re *regexp.Regexp, t source.Tool) bool {
+	for _, code := range t.Guards {
+		if callerMatches(f, re, code) {
+			return true
+		}
+	}
+	t.Guards = nil
+	return re.MatchString(f.CodeText(t))
+}
+
 // newValueGuard returns the guard of t, and whether a check protects the handler as a whole.
 func newValueGuard(f *source.File, t source.Tool, re *regexp.Regexp) (g valueGuard, all bool) {
 	for _, code := range t.Guards { // what the callers of a helper check
-		if re.MatchString(code) {
+		if callerMatches(f, re, code) {
 			return g, true
 		}
 	}

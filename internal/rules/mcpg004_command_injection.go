@@ -129,9 +129,8 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		code := f.CodeText(t)
-		allowlisted := commandAllowlistRe.MatchString(code)
-		escaped := scriptEscapeRe.MatchString(code) || scriptEscapeRe.MatchString(strings.Join(t.Guards, "\n"))
+		allowlisted := mentions(f, commandAllowlistRe, t)
+		escaped := mentions(f, scriptEscapeRe, t)
 		validated := map[string]bool{}   // tainted names that went through a membership test
 		literalHead := map[string]bool{} // lists whose first element is a literal program: ["git", ...]
 		for _, p := range t.LiteralArgv {
