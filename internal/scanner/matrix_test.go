@@ -262,16 +262,7 @@ var goShapes = map[string]func(sink string) map[string]string{
 var matrixGaps = []string{}
 
 // matrixNoise are the safe cells that are reported anyway.
-var matrixNoise = []string{
-	"go/file/direct",
-	"go/file/field-method",
-	"go/file/helper",
-	"go/file/imported-instance",
-	"go/file/instance-method",
-	"go/file/interface-method",
-	"go/file/other-file",
-	"go/file/through-object",
-}
+var matrixNoise = []string{}
 
 func TestDetectionMatrix(t *testing.T) {
 	languages := map[string]struct {
