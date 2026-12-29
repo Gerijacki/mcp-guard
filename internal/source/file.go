@@ -345,10 +345,7 @@ func (f *File) CodeText(t Tool) string {
 		sb.WriteString(g)
 		sb.WriteByte('\n')
 	}
-	for i, st := range stmts {
-		if i == 0 && f.Language == Python && len(st.Text) > 0 && (st.Text[0] == '"' || st.Text[0] == '\'') {
-			continue
-		}
+	for _, st := range stmts {
 		sb.WriteString(st.Text)
 		sb.WriteByte('\n')
 	}
@@ -365,7 +362,9 @@ func (f *File) SetBody(t *Tool, from, to int) {
 	t.BodyStart, t.BodyEnd = f.LineAt(from), f.LineAt(to-1)
 }
 
-// ToolStatements returns the statements of the tool's handler body.
+// ToolStatements returns the statements of the tool's handler body. A leading Python
+// docstring is prose, not a statement, and is left out: "use it in Meta Ads" must not read
+// as a membership check.
 //
 // The result is cached: every rule walks the same statements. Callers must not modify it.
 func (f *File) ToolStatements(t Tool) []Stmt {
@@ -377,6 +376,9 @@ func (f *File) ToolStatements(t Tool) []Stmt {
 		return st
 	}
 	st := f.StatementsIn(t.BodyFrom, t.BodyTo)
+	if f.Language == Python && len(st) > 0 && isStringStatement(st[0].Text) {
+		st = st[1:]
+	}
 	for i := range st {
 		st[i].Text = f.canonicalize(st[i].Text)
 	}
@@ -385,6 +387,12 @@ func (f *File) ToolStatements(t Tool) []Stmt {
 	}
 	f.stmtCache[key] = st
 	return st
+}
+
+// isStringStatement reports whether a Python statement starts with a string literal.
+func isStringStatement(s string) bool {
+	s = strings.TrimLeft(s, "rRuU")
+	return s != "" && (s[0] == '"' || s[0] == '\'')
 }
 
 // FindLine returns the first 1-based line >= from that contains sub, or from if none does.

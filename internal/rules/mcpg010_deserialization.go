@@ -42,7 +42,7 @@ var deserSinks = map[source.Language][]deserSink{
 	},
 }
 
-var deserGuardRe = regexp.MustCompile(`(?i)allow(?:ed)?[_-]?(?:modules?|plugins?|classes|list|names?)|\bALLOWED_\w+|whitelist|RestrictedUnpickler|find_class|hmac\.(?:compare|new)|verify_?signature|\bnot\s+in\s+[A-Z]|\bin\s+[A-Z][A-Z0-9_]{2,}\b`)
+var deserGuardRe = regexp.MustCompile(`(?i)allow(?:ed)?[_-]?(?:modules?|plugins?|classes|list|names?)|\bALLOWED_\w+|whitelist|RestrictedUnpickler|find_class|hmac\.(?:compare|new)|verify_?signature|\bnot\s+in\s+[A-Z]|(?-i:\bin\s+[A-Z][A-Z0-9_]{2,}\b)|\b(?:if|elif|assert)\b[^\n]*?\bin\s+[A-Za-z_]\w{2,}`)
 
 func (deserializationRule) Meta() Meta {
 	return Meta{

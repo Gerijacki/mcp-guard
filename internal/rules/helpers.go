@@ -29,7 +29,7 @@ var (
 	goCallRe     = regexp.MustCompile(`(?:^|[^\w$])(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*\(`)
 	// A statement that mentions a value together with one of these has probably validated it,
 	// so the value is not followed into helpers (precision over recall).
-	validationRe = regexp.MustCompile(`(?i)\bnot\s+in\b|\bin\s+[A-Z][A-Z0-9_]{2,}\b|\.includes\(|\.startswith\(|\.startsWith\(|\bstrings\.HasPrefix|\bre\.(?:match|fullmatch|search)\(|\.test\(|\.MatchString\(|isalnum\(|isalpha\(|isdigit\(|isidentifier\(|\bisinstance\(|allow|\w*(?:valid|sanitiz)\w*\s*\(|\bsafe\w*\s*\(|resolve\(|is_relative_to`)
+	validationRe = regexp.MustCompile(`(?i)\bnot\s+in\b|(?-i:\bin\s+[A-Z][A-Z0-9_]{2,}\b)|\b(?:if|elif|assert)\b[^\n]*?\bin\s+[A-Za-z_]\w{2,}|\.includes\(|\.startswith\(|\.startsWith\(|\bstrings\.HasPrefix|\bre\.(?:match|fullmatch|search)\(|\.test\(|\.MatchString\(|isalnum\(|isalpha\(|isdigit\(|isidentifier\(|\bisinstance\(|allow|\w*(?:valid|sanitiz)\w*\s*\(|\bsafe\w*\s*\(|resolve\(|is_relative_to`)
 )
 
 // Resolver finds the single definition of a function that is not defined in the calling file.

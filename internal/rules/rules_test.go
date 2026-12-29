@@ -18,6 +18,9 @@ import (
 // missed detections and new duplicates show up as test failures.
 var wantCounts = map[string]int{
 	"MCPG001/vulnerable/derived_in_one_caller.py":   1,
+	"MCPG001/vulnerable/prose_is_not_a_check.py":    3,
+	"MCPG005/vulnerable/get_is_not_a_check.py":      1,
+	"MCPG010/vulnerable/loop_is_not_a_check.py":     1,
 	"MCPG001/vulnerable/sanitized_in_one_caller.py": 1,
 	"MCPG001/vulnerable/checked_other_value.py":     2,
 	"MCPG001/vulnerable/files.py":                   2,

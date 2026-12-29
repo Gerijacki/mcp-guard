@@ -73,10 +73,7 @@ func newValueGuard(f *source.File, t *source.Tool, re *regexp.Regexp) (g valueGu
 		texts[i] = st.Text
 	}
 	g = followValues(re, t.Params, texts)
-	for i, st := range stmts {
-		if i == 0 && f.Language == source.Python && len(st.Text) > 0 && (st.Text[0] == '"' || st.Text[0] == '\'') {
-			continue // docstring
-		}
+	for _, st := range stmts {
 		if re.MatchString(st.Text) && len(g.mentioned(st.Text)) == 0 {
 			return g, true
 		}
@@ -172,10 +169,7 @@ func checkedByCallers(f *source.File, t source.Tool, re *regexp.Regexp) (passed 
 			safe[p] = true
 		}
 		if matches {
-			for j, st := range call.Stmts {
-				if j == 0 && f.Language == source.Python && len(st) > 0 && (st[0] == '"' || st[0] == '\'') {
-					continue // docstring
-				}
+			for _, st := range call.Stmts {
 				if !re.MatchString(st) {
 					continue
 				}

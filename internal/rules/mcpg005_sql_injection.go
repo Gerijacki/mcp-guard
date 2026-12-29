@@ -23,7 +23,7 @@ var (
 	// Casts and identifier quoting turn a model value into something that cannot carry SQL.
 	sqlSanitizerRe = regexp.MustCompile(`(?:^|[^.\w])(?:int|float|bool|Number|parseInt|parseFloat|Boolean)\s*\(|\bstrconv\.(?:Atoi|ParseInt|ParseUint|ParseFloat|ParseBool)\s*\(|\bUUID\s*\(|\b(?:quote_ident|quoteIdent|escapeId|escapeIdentifier)\s*\(|\b(?:sql|pgx)\.Identifier\b|\bIdentifier\s*\(`)
 	// An allowlist/membership test on a value (table names, sort columns) validates it.
-	sqlAllowRe = regexp.MustCompile(`(?i)\bnot\s+in\s+\w|\bin\s+[A-Z][A-Z0-9_]{2,}\b|\b[A-Z][A-Z0-9_]{2,}\.(?:includes|has|get)\s*\(|\bslices\.Contains\s*\(|allow(?:ed)?[_-]?(?:list|tables?|columns?|fields?|sort)|whitelist|\.includes\s*\(`)
+	sqlAllowRe = regexp.MustCompile(`(?i)\bnot\s+in\s+\w|(?-i:\bin\s+[A-Z][A-Z0-9_]{2,}\b)|\b(?:if|elif|assert)\b[^\n]*?\bin\s+[A-Za-z_]\w{2,}|(?-i:\b[A-Z][A-Z0-9_]{2,}\.(?:includes|has|get)\s*\()|\bslices\.Contains\s*\(|allow(?:ed)?[_-]?(?:list|tables?|columns?|fields?|sort)|whitelist|\.includes\s*\(`)
 	// Tagged templates that parameterize automatically (postgres.js, slonik, Prisma $queryRaw``).
 	safeSQLTagRe = regexp.MustCompile("\\b(?:sql|\\$queryRaw|\\$executeRaw|SQL)\\s*`")
 )

@@ -117,6 +117,20 @@ func literalArgv(stmt string, lang source.Language) string {
 	return ""
 }
 
+// fixedHeadArgv returns the variable that stmt assigns a list to when the program in it is a
+// value the model has no part in: [converter, pdf_path].
+func fixedHeadArgv(stmt string, lang source.Language, taint *taintSet) string {
+	a, ok := parseAssign(stmt)
+	if !ok || len(a.ids) != 1 || !strings.HasPrefix(strings.TrimSpace(a.rhs), "[") {
+		return ""
+	}
+	head := strings.TrimSpace(firstElement(strings.TrimSpace(a.rhs), lang))
+	if head == "" || head[0] == '*' || strings.HasPrefix(head, "...") || taint.find(head) != "" {
+		return ""
+	}
+	return a.ids[0]
+}
+
 // CheckTools runs the rule on the given tools (the file's tools plus helper views).
 func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []finding.Finding {
 	sinks := cmdSinks[f.Language]
@@ -138,6 +152,9 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 		}
 		walkTaint(f, t, quoteRe, func(st source.Stmt, taint *taintSet) {
 			if id := literalArgv(st.Text, f.Language); id != "" {
+				literalHead[id] = true
+			}
+			if id := fixedHeadArgv(st.Text, f.Language, taint); id != "" {
 				literalHead[id] = true
 			}
 			if commandMembershipRe.MatchString(st.Text) {
