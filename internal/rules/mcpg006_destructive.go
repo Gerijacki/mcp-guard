@@ -75,14 +75,18 @@ func (r destructiveRule) Check(f *source.File) []finding.Finding {
 		if scopeMarkerRe.MatchString(code) {
 			continue
 		}
+		missing := ", and it does not declare destructiveHint: true."
+		if t.HintsElsewhere {
+			missing = "."
+		}
 		var msg string
 		switch {
 		case op != "":
-			msg = fmt.Sprintf("%s %q performs a destructive operation (%s) but its handler has no confirmation, allowlist or limit, and it does not declare destructiveHint: true.", t.Noun(), t.Name, op)
+			msg = fmt.Sprintf("%s %q performs a destructive operation (%s) but its handler has no confirmation, allowlist or limit%s", t.Noun(), t.Name, op, missing)
 		case annotated:
 			msg = fmt.Sprintf("%s %q is marked destructive (destructiveHint: true) but its handler has no confirmation, allowlist or limit.", t.Noun(), t.Name)
 		default:
-			msg = fmt.Sprintf("%s %q looks destructive (%q) but its handler has no confirmation, allowlist or limit, and it does not declare destructiveHint: true.", t.Noun(), t.Name, verb)
+			msg = fmt.Sprintf("%s %q looks destructive (%q) but its handler has no confirmation, allowlist or limit%s", t.Noun(), t.Name, verb, missing)
 		}
 		out = append(out, newFinding(r.Meta(), f, t.Line, finding.Medium, t.Name, msg))
 	}

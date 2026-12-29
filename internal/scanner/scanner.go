@@ -217,7 +217,7 @@ func Scan(opts Options) (*Result, error) {
 		return nil, walkErr
 	}
 	res.Warnings = append(res.Warnings, unsupportedWarnings(unsupported)...)
-	crossFile := !opts.NoCrossFile && len(active) > 0 && total <= opts.MaxIndexBytes
+	crossFile := !opts.NoCrossFile && (len(active) > 0 || opts.Inventory) && total <= opts.MaxIndexBytes
 	if !opts.NoCrossFile && total > opts.MaxIndexBytes {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("cross-file analysis skipped: %d MiB of source exceeds the %d MiB limit", total>>20, opts.MaxIndexBytes>>20))
 	}
@@ -284,6 +284,7 @@ func Scan(opts Options) (*Result, error) {
 	if !crossFile {
 		parallel(len(paths), func(i int) {
 			if f := prepare(paths[i]); f != nil {
+				promoteClassTools([]*source.File{f})
 				analyze(f, nil)
 			}
 		})
@@ -297,6 +298,7 @@ func Scan(opts Options) (*Result, error) {
 			}
 		})
 		sort.Slice(units, func(i, j int) bool { return units[i].Path < units[j].Path })
+		promoteClassTools(units)
 		ix := buildIndex(units)
 		parallel(len(units), func(i int) { analyze(units[i], ix.resolve) })
 		res.checkCross(active, opts, pending, ix.resolve)
