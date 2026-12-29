@@ -9,22 +9,22 @@ import (
 // toolBase is the class that makes its descendants tools in a server with its own registry.
 const toolBase = "Tool"
 
-// promoteClassTools adds to each file the classes of it that derive from Tool and have a
-// handler, when the files belong to a project that uses an MCP SDK: without one they are some
-// other agent framework's tools.
-func promoteClassTools(files []*source.File) {
-	usesMCP := false
+// promoteTools adds to each file the tools it only holds in a project that uses an MCP SDK in
+// the same language: the classes of an own registry that derive from Tool and have a handler,
+// and the modules of a tools folder that export one. Without the SDK they are some other
+// framework's.
+func promoteTools(files []*source.File) {
+	usesMCP := map[source.Language]bool{}
 	children := map[string][]string{} // base name -> classes declaring it
 	for _, f := range files {
-		usesMCP = usesMCP || f.UsesMCP
+		if f.UsesMCP {
+			usesMCP[f.Language] = true
+		}
 		for _, c := range f.Classes {
 			for _, b := range c.Bases {
 				children[b] = append(children[b], c.Name)
 			}
 		}
-	}
-	if !usesMCP {
-		return
 	}
 	isTool := map[string]bool{}
 	for queue := []string{toolBase}; len(queue) > 0; queue = queue[1:] {
@@ -36,14 +36,21 @@ func promoteClassTools(files []*source.File) {
 		}
 	}
 	for _, f := range files {
-		added := false
+		if !usesMCP[f.Language] {
+			continue
+		}
+		var found []source.Tool
 		for _, c := range f.Classes {
 			if c.Tool != nil && isTool[c.Name] {
-				f.Tools = append(f.Tools, *c.Tool)
-				added = true
+				found = append(found, *c.Tool)
 			}
 		}
-		if added {
+		// A module that also registers a tool itself is already covered.
+		if f.ModuleTool != nil && len(f.Tools) == 0 {
+			found = append(found, *f.ModuleTool)
+		}
+		if len(found) > 0 {
+			f.Tools = append(f.Tools, found...)
 			sort.SliceStable(f.Tools, func(i, j int) bool { return f.Tools[i].Line < f.Tools[j].Line })
 		}
 	}

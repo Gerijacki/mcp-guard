@@ -284,7 +284,7 @@ func Scan(opts Options) (*Result, error) {
 	if !crossFile {
 		parallel(len(paths), func(i int) {
 			if f := prepare(paths[i]); f != nil {
-				promoteClassTools([]*source.File{f})
+				promoteTools([]*source.File{f})
 				analyze(f, nil)
 			}
 		})
@@ -298,7 +298,7 @@ func Scan(opts Options) (*Result, error) {
 			}
 		})
 		sort.Slice(units, func(i, j int) bool { return units[i].Path < units[j].Path })
-		promoteClassTools(units)
+		promoteTools(units)
 		ix := buildIndex(units)
 		parallel(len(units), func(i int) { analyze(units[i], ix.resolve) })
 		res.checkCross(active, opts, pending, ix.resolve)

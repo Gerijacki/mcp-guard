@@ -22,6 +22,7 @@ func Extract(f *source.File) {
 		f.Classes, f.UsesMCP = pyClassDecls(f), pyMCPImportRe.MatchString(f.Skeleton())
 	case source.TypeScript:
 		f.Tools = extractTypeScript(f)
+		f.ModuleTool, f.UsesMCP = tsModuleTool(f), tsMCPImportRe.MatchString(f.Code())
 	case source.Go:
 		f.Tools = extractGo(f)
 		f.Handlers = goHandlers(f)
