@@ -30,7 +30,7 @@ Variants include instructions hidden with **invisible Unicode** (zero-width, bid
 | Invisible or bidirectional Unicode characters | high |
 | References to config files that may hold secrets: `mcp.json`, `.env`, `.npmrc` … | medium |
 | Overriding other tools ("instead of the X tool", "overrides …") | medium |
-| One-word description | low |
+| One-word description (a phrase in Chinese, Japanese or Thai, written without spaces, is not one) | low |
 | Missing description (shown with `--min-severity info`) | info |
 
 All problems in one description are combined into a single finding.
