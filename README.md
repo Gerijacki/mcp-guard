@@ -383,8 +383,8 @@ Test suites are full of intentionally fake tokens and toy tools. Use `--include-
 
 - A real parser behind the extractors (tree-sitter or per-language parsers) for exact scoping, imports and aliases
 - More SDKs and languages (Java, Kotlin, C#, Rust)
-- Scanning published servers directly (npm/PyPI package or container image)
-- DNS-rebinding and Origin-validation checks for local HTTP servers
+- Scanning container images, as `npm:` and `pypi:` targets already do for packages
+- Following Origin/Host checks and authentication set up in another file
 
 Ideas and votes are welcome in [Discussions](https://github.com/Gerijacki/mcp-guard/discussions).
 
