@@ -70,12 +70,10 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 		if mentions(f, guardRe, t) {
 			continue
 		}
-		lists := map[string]string{} // list variables: cmd = ["git", "log", branch]
+		lists := argLists{}
 		validated := map[string]bool{}
 		walkTaint(f, t, shellQuoteRe, func(st source.Stmt, taint *taintSet) {
-			if a, ok := parseAssign(st.Text); ok && len(a.ids) == 1 && strings.HasPrefix(strings.TrimSpace(a.rhs), "[") {
-				lists[a.ids[0]] = strings.TrimSpace(a.rhs)
-			}
+			lists.record(st.Text, f.Language)
 			if commandMembershipRe.MatchString(st.Text) {
 				for _, id := range taint.order {
 					if taint.has[id] && source.ContainsIdent(st.Text, id) {
@@ -87,7 +85,7 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 			if loc == nil || shellTrueRe.MatchString(st.Text) {
 				return
 			}
-			elems := argvElements(st.Text, loc, f.Language, lists)
+			elems := lists.expand(argvElements(st.Text, loc, f.Language, lists))
 			if len(elems) < 2 {
 				return
 			}
@@ -99,6 +97,9 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 				e := strings.TrimSpace(elems[i])
 				if e == `"--"` || e == `'--'` {
 					return // everything after "--" is positional
+				}
+				if boundValueRe.MatchString(e) {
+					continue // --since=<value> cannot be read as another option
 				}
 				if p := taint.find(e); p != "" && !validated[p] && !strings.HasPrefix(e, "...") {
 					out = append(out, newFinding(r.Meta(), f, st.Line, finding.High, t.Name, fmt.Sprintf(
@@ -113,7 +114,7 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 }
 
 // argvElements returns the program followed by its arguments for the process call at loc.
-func argvElements(stmt string, loc []int, lang source.Language, lists map[string]string) []string {
+func argvElements(stmt string, loc []int, lang source.Language, lists argLists) []string {
 	args := callArgs(stmt, loc[1]-1, lang)
 	if len(args) == 0 {
 		return nil
@@ -136,21 +137,110 @@ func argvElements(stmt string, loc []int, lang source.Language, lists map[string
 }
 
 // listElements splits a list literal ("[a, b]") or resolves a variable holding one.
-func listElements(s string, lang source.Language, lists map[string]string) []string {
+func listElements(s string, lang source.Language, lists argLists) []string {
 	s = strings.TrimSpace(s)
 	if l, ok := lists[s]; ok {
-		s = l
+		return l
 	}
+	items, _ := literalElements(s, lang)
+	return items
+}
+
+// argLists holds the elements of the list variables of a handler, as written:
+// cmd = ["git", "log"] and then cmd.append(branch).
+type argLists map[string][]string
+
+var (
+	listPushRe   = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\.(push|append|extend)\s*\(([\s\S]*)\)$`)
+	goAppendRe   = regexp.MustCompile(`^append\s*\(\s*([A-Za-z_]\w*)\s*,([\s\S]*)\)$`)
+	boundValueRe = regexp.MustCompile("^f?[\"'`]-{1,2}[\\w-]+=")
+)
+
+// record follows one statement that creates or grows a list.
+func (l argLists) record(stmt string, lang source.Language) {
+	if m := listPushRe.FindStringSubmatch(stmt); m != nil {
+		name, arg := m[1], strings.TrimSpace(m[3])
+		if _, ok := l[name]; !ok {
+			return
+		}
+		if m[2] == "extend" {
+			if items, ok := literalElements(arg, lang); ok {
+				l[name] = append(l[name], items...)
+			} else {
+				l[name] = append(l[name], "*"+arg)
+			}
+			return
+		}
+		for _, seg := range source.SplitArgs(arg, 0, len(arg), lang) {
+			l[name] = append(l[name], seg.Text(arg))
+		}
+		return
+	}
+	a, ok := parseAssign(stmt)
+	if !ok || len(a.ids) != 1 {
+		return
+	}
+	name, rhs := a.ids[0], strings.TrimSpace(a.rhs)
+	if lang == source.Go {
+		if m := goAppendRe.FindStringSubmatch(rhs); m != nil {
+			if base, ok := l[m[1]]; ok {
+				rest := strings.TrimSpace(m[2])
+				items := append([]string(nil), base...)
+				for _, seg := range source.SplitArgs(rest, 0, len(rest), lang) {
+					items = append(items, seg.Text(rest))
+				}
+				l[name] = items
+			}
+			return
+		}
+		if body, ok := strings.CutPrefix(rhs, "[]string{"); ok {
+			if body, ok = strings.CutSuffix(body, "}"); ok {
+				rhs = "[" + body + "]"
+			}
+		}
+	}
+	items, ok := literalElements(rhs, lang)
+	switch {
+	case !ok:
+		if a.overwrite && !source.ContainsIdent(rhs, name) {
+			delete(l, name)
+		}
+	case a.overwrite:
+		l[name] = items
+	default: // cmd += [...]
+		l[name] = append(l[name], items...)
+	}
+}
+
+// expand replaces a spread of a known list (*args, ...args, args...) with its elements, so
+// that a "--" inside the list counts.
+func (l argLists) expand(elems []string) []string {
+	var out []string
+	for _, e := range elems {
+		name := strings.TrimSpace(e)
+		spread := strings.HasPrefix(name, "*") || strings.HasPrefix(name, "...") || strings.HasSuffix(name, "...")
+		name = strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(name, "..."), "*"), "...")
+		if items, ok := l[name]; ok && spread {
+			out = append(out, items...)
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// literalElements splits a list literal.
+func literalElements(s string, lang source.Language) ([]string, bool) {
 	if !strings.HasPrefix(s, "[") {
-		return nil
+		return nil, false
 	}
 	close := source.MatchClose(s, 0, lang)
 	if close < 0 {
-		return nil
+		return nil, false
 	}
 	var out []string
 	for _, seg := range source.SplitArgs(s, 1, close, lang) {
 		out = append(out, seg.Text(s))
 	}
-	return out
+	return out, true
 }
