@@ -126,8 +126,11 @@ func goFuncs(f *source.File) {
 		if name == "main" || name == "init" || strings.HasPrefix(name, "Test") {
 			continue
 		}
-		if params, from, to, ok := goFuncAt(f, m[1]-1); ok {
-			addFunc(f, name, params, from, to, f.LineAt(m[2]))
+		if _, from, to, ok := goFuncAt(f, m[1]-1); ok {
+			// The parameters of a helper are matched to the arguments of its calls by position.
+			paren := m[1] - 1
+			sig := s[paren+1 : source.MatchClose(s, paren, source.Go)]
+			addFunc(f, name, goPositions(sig), from, to, f.LineAt(m[2]))
 		}
 	}
 }

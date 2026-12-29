@@ -29,6 +29,10 @@ var (
 	withAsRe = regexp.MustCompile(`\bas\s+([A-Za-z_]\w*)`)
 	forRe    = regexp.MustCompile(`^for\s*\(?\s*(?:(?:const|let|var)\s+)?([\w$,\s\[\]{}]+?)\s+(?:in|of)\s+([\s\S]+?)\)?\s*:?\s*\{?$`)
 	goRange  = regexp.MustCompile(`^for\s+([\w,\s]+?)\s*:=\s*range\s+([\s\S]+?)\s*\{?$`)
+	// if v, ok := x.(string); ok {   switch t := parse(x); t.kind {
+	goInitRe = regexp.MustCompile(`^(?:\}\s*else\s+)?(?:if|switch)\s+([\w,\s]+?:=\s*[^;]+?);?$`)
+	// v, ok := table[key]: what comes out of a lookup is what the server put in the table.
+	goLookupRe = regexp.MustCompile(`^\w+\s*,\s*\w+\s*:=\s*[\w.]+\[[^\]]*\]$`)
 )
 
 var notVars = map[string]bool{
@@ -51,6 +55,12 @@ func assignment(stmt string) ([]string, string, bool) {
 }
 
 func parseAssign(stmt string) (assign, bool) {
+	if m := goInitRe.FindStringSubmatch(stmt); m != nil {
+		if init := strings.TrimSpace(m[1]); !goLookupRe.MatchString(init) {
+			return parseAssign(init)
+		}
+		return assign{}, false
+	}
 	if m := withRe.FindStringSubmatch(stmt); m != nil {
 		var ids []string
 		for _, am := range withAsRe.FindAllStringSubmatch(m[1], -1) {

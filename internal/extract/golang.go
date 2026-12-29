@@ -2,6 +2,7 @@ package extract
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/source"
@@ -270,16 +271,22 @@ func goFuncAt(f *source.File, paren int) ([]string, int, int, bool) {
 
 // goParams returns named parameters, skipping context.Context and blank identifiers.
 func goParams(sig string) []string {
+	return slices.DeleteFunc(goPositions(sig), func(p string) bool { return p == "" })
+}
+
+// goPositions is goParams keeping one entry per parameter: "" for those that are skipped.
+func goPositions(sig string) []string {
 	var out []string
 	for _, seg := range source.SplitArgs(sig, 0, len(sig), source.Go) {
+		name := ""
 		fields := strings.Fields(seg.Text(sig))
-		if len(fields) == 0 || !isIdent(fields[0]) || fields[0] == "_" {
-			continue
+		switch {
+		case len(fields) == 0 || !isIdent(fields[0]) || fields[0] == "_":
+		case len(fields) >= 2 && strings.Contains(fields[1], "context.Context"):
+		default:
+			name = fields[0]
 		}
-		if len(fields) >= 2 && strings.Contains(fields[1], "context.Context") {
-			continue
-		}
-		out = append(out, fields[0])
+		out = append(out, name)
 	}
 	return out
 }

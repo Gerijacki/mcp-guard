@@ -28,7 +28,7 @@
     }
   ],
   "functions": [
-    "readNote(req)",
-    "review(req)"
+    "readNote(,req)",
+    "review(,req)"
   ]
 }
