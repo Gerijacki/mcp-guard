@@ -121,6 +121,8 @@ type Tool struct {
 	// Guards holds the code (comments removed) of the calling tools, whose checks also protect
 	// the helper; File.CodeText appends it.
 	Guards []string
+	// Calls records, for each caller in Guards and in the same order, what it passed down.
+	Calls []HelperCall
 	// Receiver is the server object the tool is registered on ("mcp", "server"), when the
 	// registration syntax names one. Two registrations on different receivers are different servers.
 	Receiver string
@@ -130,6 +132,13 @@ type Tool struct {
 	// HintsElsewhere is true when the framework declares the annotation hints where it
 	// registers the tool, out of sight of the code that defines it.
 	HintsElsewhere bool
+}
+
+// HelperCall is one step of the way from a tool to a helper.
+type HelperCall struct {
+	Stmts  []string          // the caller's statements, comments removed
+	Params []string          // the caller's tainted parameters
+	Args   map[string]string // callee parameter -> the argument expression it receives
 }
 
 // Noun names the kind of primitive for messages: "Tool", "Resource" or "Prompt".

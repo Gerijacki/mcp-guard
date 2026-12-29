@@ -58,37 +58,49 @@ func mentions(f *source.File, re *regexp.Regexp, t source.Tool) bool {
 }
 
 // newValueGuard returns the guard of t, and whether a check protects the handler as a whole.
-func newValueGuard(f *source.File, t source.Tool, re *regexp.Regexp) (g valueGuard, all bool) {
-	for _, code := range t.Guards { // what the callers of a helper check
-		if callerMatches(f, re, code) {
+// The parameters of a helper that its callers checked are added to t.FixedParams.
+func newValueGuard(f *source.File, t *source.Tool, re *regexp.Regexp) (g valueGuard, all bool) {
+	passed, all := checkedByCallers(f, *t, re)
+	if all {
+		return g, true
+	}
+	if len(passed) > 0 {
+		t.FixedParams = append(append([]string(nil), t.FixedParams...), passed...)
+	}
+	stmts := f.ToolStatements(*t)
+	texts := make([]string, len(stmts))
+	for i, st := range stmts {
+		texts[i] = st.Text
+	}
+	g = followValues(re, t.Params, texts)
+	for i, st := range stmts {
+		if i == 0 && f.Language == source.Python && len(st.Text) > 0 && (st.Text[0] == '"' || st.Text[0] == '\'') {
+			continue // docstring
+		}
+		if re.MatchString(st.Text) && len(g.mentioned(st.Text)) == 0 {
 			return g, true
 		}
 	}
-	g = valueGuard{re: re, roots: map[string]map[string]bool{}, checked: map[string]bool{}}
-	isParam := map[string]bool{}
-	g.params = isParam
-	for _, p := range t.Params {
-		isParam[p] = true
+	return g, false
+}
+
+// followValues records which parameters, or fields of one, each value of a body comes from.
+func followValues(re *regexp.Regexp, params, stmts []string) valueGuard {
+	g := valueGuard{re: re, roots: map[string]map[string]bool{}, checked: map[string]bool{}, params: map[string]bool{}}
+	for _, p := range params {
+		g.params[p] = true
 		g.roots[p] = map[string]bool{p: true}
 	}
-	stmts := f.ToolStatements(t)
 	for _, st := range stmts {
-		a, ok := parseAssign(st.Text)
+		a, ok := parseAssign(st)
 		if !ok {
 			continue
 		}
 		rhs := strings.TrimSpace(a.rhs)
 		m := fieldOfRe.FindStringSubmatch(rhs)
 		// const { url, path } = args, and url = args["url"]: independent values.
-		separate := (m != nil && isParam[m[1]]) || (isParam[strings.TrimSuffix(rhs, ";")] && len(a.ids) > 1)
-		from := map[string]bool{}
-		for id, roots := range g.roots {
-			if source.ContainsIdent(rhs, id) {
-				for r := range roots {
-					from[r] = true
-				}
-			}
-		}
+		separate := (m != nil && g.params[m[1]]) || (g.params[strings.TrimSuffix(rhs, ";")] && len(a.ids) > 1)
+		from := g.sources(rhs)
 		if len(from) == 0 {
 			continue
 		}
@@ -105,15 +117,98 @@ func newValueGuard(f *source.File, t source.Tool, re *regexp.Regexp) (g valueGua
 			}
 		}
 	}
-	for i, st := range stmts {
-		if i == 0 && f.Language == source.Python && len(st.Text) > 0 && (st.Text[0] == '"' || st.Text[0] == '\'') {
-			continue // docstring
+	return g
+}
+
+// sources is mentioned, down to the fields of a parameter: Path(args["repo"]) comes from
+// args["repo"] and not from whatever else args holds.
+func (g valueGuard) sources(text string) map[string]bool {
+	out := map[string]bool{}
+	for id, roots := range g.roots {
+		if !source.ContainsIdent(text, id) {
+			continue
 		}
-		if re.MatchString(st.Text) && len(g.mentioned(st.Text)) == 0 {
-			return g, true
+		if g.params[id] {
+			if fields := fieldReads(text, id); fields != nil {
+				for _, field := range fields {
+					out[field] = true
+				}
+				continue
+			}
+		}
+		for r := range roots {
+			out[r] = true
 		}
 	}
-	return g, false
+	return out
+}
+
+// fieldReads names the fields of id that text reads, as id["name"] however they are written
+// (id.name, id["name"], id.get("name")), or nil when it also uses id in another way.
+func fieldReads(text, id string) []string {
+	quoted := regexp.QuoteMeta(id)
+	get := regexp.MustCompile(`(^|[^\w$.])(` + quoted + `)\.get\(\s*(["'][\w-]+["'])[^()]*\)`)
+	text = get.ReplaceAllString(text, "${1}${2}[${3}]")
+	var out []string
+	for _, path := range propertyPaths(text, id) {
+		name := strings.Trim(strings.TrimLeft(path[len(id):], "?.[ "), "] \"'")
+		out = append(out, id+`["`+name+`"]`)
+	}
+	return out
+}
+
+// checkedByCallers returns the parameters of a helper view that receive a value its callers
+// checked. A check that names none of the model's values protects them all.
+func checkedByCallers(f *source.File, t source.Tool, re *regexp.Regexp) (passed []string, all bool) {
+	checked := map[string]bool{} // parameters of the current level that are already safe
+	for i, call := range t.Calls {
+		matches := i < len(t.Guards) && callerMatches(f, re, t.Guards[i])
+		if !matches && len(checked) == 0 {
+			continue
+		}
+		g := followValues(re, call.Params, call.Stmts)
+		safe := map[string]bool{}
+		for p := range checked {
+			safe[p] = true
+		}
+		if matches {
+			for j, st := range call.Stmts {
+				if j == 0 && f.Language == source.Python && len(st) > 0 && (st[0] == '"' || st[0] == '\'') {
+					continue // docstring
+				}
+				if !re.MatchString(st) {
+					continue
+				}
+				named := g.sources(st)
+				if len(named) == 0 {
+					return nil, true
+				}
+				for r := range named {
+					safe[r] = true
+				}
+			}
+		}
+		next := map[string]bool{}
+		for param, arg := range call.Args {
+			for r := range g.sources(arg) {
+				for s := range safe {
+					if r == s || strings.HasPrefix(r, s+"[") || strings.HasPrefix(s, r+"[") {
+						next[param] = true
+					}
+				}
+			}
+		}
+		checked = next
+	}
+	all = len(t.Calls) > 0
+	for _, p := range t.Params {
+		if checked[p] {
+			passed = append(passed, p)
+		} else {
+			all = false
+		}
+	}
+	return passed, all
 }
 
 // mentioned returns the roots of the values that text names.
@@ -139,7 +234,7 @@ func (g valueGuard) apply(stmt string, taint *taintSet) {
 		// A check that only reads properties of a parameter says nothing about the others.
 		if paths := propertyPaths(stmt, r); paths != nil && g.params[r] {
 			taint.check(stmt, r)
-			for _, p := range paths {
+			for _, p := range fieldReads(stmt, r) {
 				g.checked[p] = true
 			}
 			delete(now, r)
@@ -164,7 +259,7 @@ func (g valueGuard) covers(stmt string) bool {
 		if g.checked[r] {
 			return true
 		}
-		for _, p := range propertyPaths(stmt, r) {
+		for _, p := range fieldReads(stmt, r) {
 			if g.checked[p] {
 				return true
 			}

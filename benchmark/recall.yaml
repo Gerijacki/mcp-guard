@@ -797,9 +797,10 @@ cases:
     summary: "mcp-server-git : Path traversal in git_add allows staging files outside repository boundaries"
     files:
       - "src/git/src/mcp_server_git/server.py"
-    status: missed
-    cause: flow-not-followed
-    why: "a check of repo_path in the handler is taken to cover the other values passed to the helper"
+    status: detected
+    match:
+      file: "src/git/src/mcp_server_git/server.py"
+      tool: "call_tool (via git_add)"
   - advisory: GHSA-8jx2-rhfh-q928
     repo: Coding-Solo/godot-mcp
     commit: 90b907a472e343eb3807a49cb13f82e4c7b12731

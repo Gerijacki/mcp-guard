@@ -157,7 +157,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 	}
 	var out []finding.Finding
 	for _, t := range tools {
-		guard, protected := newValueGuard(f, t, guardRe)
+		guard, protected := newValueGuard(f, &t, guardRe)
 		if protected {
 			continue
 		}
