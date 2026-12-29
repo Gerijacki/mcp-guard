@@ -89,6 +89,7 @@ func assignedIDs(lhs string) []string {
 
 // taintSet is an insertion-ordered set of tainted identifiers.
 type taintSet struct {
+	lang  source.Language
 	order []string
 	has   map[string]bool
 	// cleared matches the properties of a tainted object that were checked: after
@@ -96,8 +97,8 @@ type taintSet struct {
 	cleared []*regexp.Regexp
 }
 
-func newTaintSet(params []string) *taintSet {
-	t := &taintSet{has: map[string]bool{}}
+func newTaintSet(lang source.Language, params []string) *taintSet {
+	t := &taintSet{lang: lang, has: map[string]bool{}}
 	for _, p := range params {
 		t.add(p)
 	}
@@ -150,6 +151,7 @@ func (t *taintSet) find(text string) string {
 	for _, re := range t.cleared {
 		text = re.ReplaceAllString(text, "${1} ${2}")
 	}
+	text = source.MaskStringText(text, t.lang) // "report.txt" does not use report
 	for _, id := range t.order {
 		if t.has[id] && source.ContainsIdent(text, id) {
 			return id
@@ -169,7 +171,7 @@ func walkTaint(f *source.File, t source.Tool, sanitizer *regexp.Regexp, visit fu
 // assignment whose right-hand side mentions a tainted value, the target does not become
 // tainted. Rules use it when only part of an expression matters (MCPG009: the host of a URL).
 func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, propagate func(stmt, rhs string, taint *taintSet) bool, visit func(st source.Stmt, taint *taintSet)) {
-	taint := newTaintSet(withoutAll(t.Params, t.FixedParams))
+	taint := newTaintSet(f.Language, withoutAll(t.Params, t.FixedParams))
 	stmts := f.ToolStatements(t)
 	top := 0 // indentation of the handler's top-level statements
 	for i, st := range stmts {

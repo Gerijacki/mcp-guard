@@ -55,7 +55,7 @@ func (r passthroughRule) Check(f *source.File) []finding.Finding {
 		}
 		// Follow the fetched value: a fetch only matters when what it returned (or something
 		// derived from it) reaches a return/yield. Fetching for side effects is not a finding.
-		fetched := newTaintSet(nil)
+		fetched := newTaintSet(f.Language, nil)
 		fetchLine := 0 // first fetch: findings point at where the untrusted content enters
 		for _, st := range f.ToolStatements(t) {
 			isFetch := re.MatchString(st.Text)

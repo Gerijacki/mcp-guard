@@ -46,7 +46,7 @@ func (r oauthRule) Check(f *source.File) []finding.Finding {
 	}
 	var out []finding.Finding
 	stmts := f.StatementsIn(0, len(f.Content))
-	tokens := newTaintSet(nil) // variables holding the incoming access token
+	tokens := newTaintSet(f.Language, nil) // variables holding the incoming access token
 	for _, st := range stmts {
 		if broadScopeRe.MatchString(st.Text) {
 			out = append(out, newFinding(r.Meta(), f, st.Line, finding.Medium, "",
