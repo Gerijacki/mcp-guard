@@ -31,7 +31,7 @@ Better still, build the URL from a constant base and pass the model's value only
 
 ## How it is detected
 
-A tainted parameter reaches the URL argument of `requests`/`httpx`/`aiohttp`/`urllib` calls, `fetch`/`axios`/`got`/`undici`, or Go's `http.Get`/`http.NewRequest`. When the URL starts with a literal origin (`"https://api.example.com/" + id`) only the authority counts, so the usual "constant host, variable path" is not reported. A value is trusted after a check that names it: an allowlist, a private-address test or a URL validator such as `validateUrl` or `validateServerUrl`. The rule trusts that validator; it does not judge whether the validation is complete.
+A tainted parameter reaches the URL argument of `requests`/`httpx`/`aiohttp`/`urllib` calls, `fetch`/`axios`/`got`/`undici`, Playwright's `apiContext` / `page.request`, or Go's `http.Get`/`http.NewRequest`. When the URL starts with a literal origin (`"https://api.example.com/" + id`) only the authority counts, so the usual "constant host, variable path" is not reported. A value is trusted after a check that names it: an allowlist, a private-address test or a URL validator such as `validateUrl` or `validateServerUrl`. The rule trusts that validator; it does not judge whether the validation is complete.
 
 ## Not reported
 

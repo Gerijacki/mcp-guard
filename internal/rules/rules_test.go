@@ -19,6 +19,9 @@ import (
 var wantCounts = map[string]int{
 	"MCPG001/vulnerable/files.py":                   2,
 	"MCPG001/vulnerable/library_writers.py":         3,
+	"MCPG001/vulnerable/browser_files.ts":           4,
+	"MCPG001/vulnerable/browser_files.py":           2,
+	"MCPG001/vulnerable/upload.go":                  1,
 	"MCPG001/vulnerable/temp_dir.py":                2,
 	"MCPG004/vulnerable/model_argv_helper.py":       1,
 	"MCPG007/vulnerable/include_secrets.py":         2,
@@ -89,6 +92,7 @@ var wantCounts = map[string]int{
 	"MCPG009/vulnerable/compiled_commonjs.js":       1,
 	"MCPG009/vulnerable/url_constructor.ts":         1,
 	"MCPG009/vulnerable/url_builders.ts":            4,
+	"MCPG009/vulnerable/api_context.ts":             2,
 	"MCPG009/vulnerable/url_host.ts":                1,
 	"MCPG009/vulnerable/other_value.ts":             1,
 	"MCPG001/vulnerable/other_value.py":             1,
