@@ -35,7 +35,7 @@ var deserSinks = map[source.Language][]deserSink{
 		{re: regexp.MustCompile(`(?:^|[^.\w$])require\s*\(`), what: "require() with a dynamic path", severity: finding.High, nonLiteral: true},
 		{re: regexp.MustCompile(`(?:^|[^.\w$])import\s*\(`), what: "import() with a dynamic path", severity: finding.High, nonLiteral: true},
 		{re: regexp.MustCompile(`\b(?:serialize|nodeSerialize)\.unserialize\s*\(|\bunserialize\s*\(|\bv8\.deserialize\s*\(`), what: "node-serialize / v8 deserialization", severity: finding.Critical},
-		{re: regexp.MustCompile(`\b(?:yaml|YAML|jsyaml)\.(?:load|loadAll)\s*\(`), safe: regexp.MustCompile(`(?:schema\s*:\s*(?:yaml\.)?(?:CORE|JSON|FAILSAFE)_SCHEMA|safeLoad)`), what: "an unsafe YAML schema", severity: finding.High},
+		{re: regexp.MustCompile(`\b(?:yaml|YAML|jsyaml)\.(?:load|loadAll)\s*\(`), requires: regexp.MustCompile(`\bschema\s*:`), safe: regexp.MustCompile(`schema\s*:\s*(?:\w+\.)?(?:CORE|JSON|FAILSAFE|DEFAULT|DEFAULT_SAFE)_SCHEMA`), what: "an unsafe YAML schema", severity: finding.High},
 	},
 	source.Go: {
 		{re: regexp.MustCompile(`\bplugin\.Open\s*\(`), what: "plugin.Open", severity: finding.Critical},
