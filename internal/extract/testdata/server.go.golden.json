@@ -35,6 +35,6 @@
     }
   ],
   "functions": [
-    "handleRead(request)"
+    "handleRead(,request)"
   ]
 }

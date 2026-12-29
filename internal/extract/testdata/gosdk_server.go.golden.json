@@ -15,6 +15,6 @@
     }
   ],
   "functions": [
-    "Greet(req,args)"
+    "Greet(,req,args)"
   ]
 }
