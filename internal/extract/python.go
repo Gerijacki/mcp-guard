@@ -10,8 +10,10 @@ import (
 var (
 	// @mcp.tool, @mcp.tool(), @server.tool(name=...), @app.call_tool(), @mcp.resource("uri"), @mcp.prompt()
 	pyDecoratorRe = regexp.MustCompile(`(?m)^[ \t]*@[ \t]*[A-Za-z_][\w.]*\.(tool|call_tool|resource|prompt)\b`)
-	// @tool / @tool(...) imported directly (fastmcp.tools.tool); only trusted in files that mention MCP.
+	// @tool / @tool(...) imported directly (fastmcp.tools.tool); only trusted in files that mention
+	// MCP, or that import it from the project's own registry: from .rpc import tool.
 	pyBareToolRe = regexp.MustCompile(`(?m)^[ \t]*@[ \t]*(tool)\b`)
+	pyOwnToolRe  = regexp.MustCompile(`(?m)^[ \t]*from[ \t]+\.[\w.]*[ \t]+import[ \t]+(?:\([^)]*?\btool\b|[^(\n]*?\btool\b)`)
 	pyDefRe      = regexp.MustCompile(`(?m)^([ \t]*)(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\(`)
 	// mcp.add_tool(fn, name=..., description=...) and Tool.from_function(fn, ...)
 	pyAddToolRe = regexp.MustCompile(`(?:\.add_tool\s*\(\s*(\w+)\s*[,)]|\b(?:Function)?Tool\.from_function\s*\(\s*(\w+))`)
@@ -53,7 +55,7 @@ func extractPython(f *source.File) []source.Tool {
 
 	k := f.Skeleton() // registrations inside strings (docstring examples) are not tools
 	decorators := pyDecoratorRe.FindAllStringSubmatchIndex(k, -1)
-	if strings.Contains(strings.ToLower(s), "mcp") {
+	if strings.Contains(strings.ToLower(s), "mcp") || pyOwnToolRe.MatchString(k) {
 		decorators = append(decorators, pyBareToolRe.FindAllStringSubmatchIndex(k, -1)...)
 	}
 	for _, m := range decorators {
