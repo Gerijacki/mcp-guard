@@ -8,7 +8,7 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 |---|---|
 | Vulnerabilities from published advisories | 24 of 64 (38%) |
 | The same, on repositories never used to tune the rules | 4 of 29 (14%) |
-| Real findings among those reported on 23 pinned repositories | 63 of 63 (100%) |
+| Real findings among those reported on 23 pinned repositories | 64 of 64 (100%) |
 
 ## How to read these numbers
 
@@ -57,6 +57,7 @@ Dev set: 20 of 35 (57%). Held out: 4 of 29 (14%).
 | MCPG011 | 8 of 8 (100%) |
 | MCPG014 | 3 of 3 (100%) |
 | MCPG017 | 1 of 1 (100%) |
+| MCPG018 | 1 of 1 (100%) |
 
 Rules without a labelled finding on these repositories are not listed.
 
