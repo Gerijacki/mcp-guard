@@ -451,7 +451,7 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 				continue
 			}
 		case '\n':
-			if depth == 0 {
+			if depth == 0 && (lang != TypeScript || !continuesTernary(s[i+1:end])) {
 				flush(i)
 				i++
 				continue
@@ -471,6 +471,13 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 	}
 	flush(end)
 	return out
+}
+
+// continuesTernary reports whether the next line carries on a conditional expression:
+// it starts with "?" or ":".
+func continuesTernary(rest string) bool {
+	rest = strings.TrimLeft(rest, " \t\r\n")
+	return rest != "" && (rest[0] == '?' || rest[0] == ':')
 }
 
 // isBlockBrace guesses whether the '{' at i opens a code block (function body, if, for…)

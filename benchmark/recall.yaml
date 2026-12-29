@@ -808,8 +808,11 @@ cases:
     summary: "godot-mcp has Command Injection via unsanitized projectPath"
     files:
       - "src/index.ts"
-    status: missed
-    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+    status: detected
+    why: "the sink of the advisory, reached through the other operation arguments; a \"..\" check of projectPath is taken to validate it"
+    match:
+      file: "src/index.ts"
+      tool: "CallToolRequestSchema handler (via handleCreateScene) → executeOperation"
   - advisory: GHSA-5cgr-j3jf-jw3v
     repo: modelcontextprotocol/servers
     commit: f1f6f3473de4569ce6ff2bd1c0200e92785524b0

@@ -38,3 +38,4 @@ A tainted parameter reaches the URL argument of `requests`/`httpx`/`aiohttp`/`ur
 - Links that the called API returned: pagination (`body.next`) and `*_api_url` fields.
 - `client.get(key)` on a client created by a cache or database library.
 - A fixed-host URL passed to a helper, or extended with `url = add_…(url, value)`.
+- The result of a function whose every `return` builds a URL on a host the server wrote, such as `itemPath(id)`, and both branches of such a `cond ? a : b`.

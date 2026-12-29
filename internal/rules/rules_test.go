@@ -88,6 +88,7 @@ var wantCounts = map[string]int{
 	"MCPG004/vulnerable/keyed_tools.ts":             1,
 	"MCPG009/vulnerable/compiled_commonjs.js":       1,
 	"MCPG009/vulnerable/url_constructor.ts":         1,
+	"MCPG009/vulnerable/url_builders.ts":            4,
 	"MCPG009/vulnerable/url_host.ts":                1,
 	"MCPG009/vulnerable/other_value.ts":             1,
 	"MCPG001/vulnerable/other_value.py":             1,
