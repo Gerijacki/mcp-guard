@@ -17,6 +17,7 @@ import (
 // module for Python and TypeScript, the same directory for Go packages).
 type index struct {
 	byName map[string][]entry
+	goPath map[string]string // directory -> Go import path
 }
 
 type entry struct {
@@ -25,7 +26,7 @@ type entry struct {
 }
 
 func buildIndex(files []*source.File) *index {
-	ix := &index{byName: map[string][]entry{}}
+	ix := &index{byName: map[string][]entry{}, goPath: goImportPaths(files)}
 	for _, f := range files {
 		if !f.Language.IsCode() {
 			continue
@@ -62,7 +63,7 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 		return nil, source.Func{}, false
 	}
 	e := defs[0]
-	if !related(from, e.f) && !importsClass(from, name) {
+	if !ix.related(from, e.f) && !importsClass(from, name) {
 		return nil, source.Func{}, false
 	}
 	return e.f, e.fn, true
@@ -131,13 +132,16 @@ func moduleName(f *source.File) string {
 }
 
 // related reports whether from plausibly imports to.
-func related(from, to *source.File) bool {
+func (ix *index) related(from, to *source.File) bool {
 	if from.Language == source.Go {
 		// Same package directory, or an import of that package. Two path segments are required
 		// so that a local "http" directory is not taken for net/http.
 		dir := path.Dir(to.Path)
 		if path.Dir(from.Path) == dir {
 			return true
+		}
+		if imported := ix.goPath[dir]; imported != "" {
+			return strings.Contains(from.Content, `"`+imported+`"`)
 		}
 		parent := path.Base(path.Dir(dir))
 		return parent != "." && parent != "/" && strings.Contains(from.Content, "/"+parent+"/"+path.Base(dir)+`"`)
