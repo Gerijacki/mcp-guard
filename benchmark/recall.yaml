@@ -672,9 +672,10 @@ cases:
     summary: "mcp-server-kubernetes argument injection can expose Kubernetes cluster credentials"
     files:
       - "src/tools/port_forward.ts"
-    status: missed
-    cause: flow-not-followed
-    why: "argv is built with push() and passed to the function that spawns kubectl"
+    status: detected
+    match:
+      file: "src/tools/port_forward.ts"
+      tool: "CallToolRequestSchema handler (via startPortForward) → executePortForward"
   - advisory: GHSA-hxpf-9xvq-wph8
     repo: Labs64/NetLicensing-MCP
     commit: 8f01239a8016befa31a4e4a90ecb6599763371b8

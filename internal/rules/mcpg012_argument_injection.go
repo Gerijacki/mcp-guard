@@ -29,7 +29,7 @@ var (
 		source.Go:         regexp.MustCompile(`\bexec\.Command(?:Context)?\s*\(`),
 	}
 	// Evidence that a leading "-" is rejected or the value is validated by pattern.
-	dashGuardRe = regexp.MustCompile(`(?i)\.startswith\s*\(\s*["']-|\.startsWith\s*\(\s*["']-|strings\.HasPrefix\s*\([^,]+,\s*"-"|\.lstrip\s*\(\s*["']-|\bre\.(?:fullmatch|match)\s*\(|\.MatchString\s*\(|\.test\s*\(|isalnum\s*\(|isalpha\s*\(|isidentifier\s*\(|isdigit\s*\(|\bregexp\.(?:MustCompile|Compile)\b|validate_?(?:git_?)?(?:ref|revision|branch_?name)\w*\s*\(`)
+	dashGuardRe = regexp.MustCompile(`(?i)\.startswith\s*\(\s*["']-|\.startsWith\s*\(\s*["']-|strings\.HasPrefix\s*\([^,]+,\s*"-"|\.lstrip\s*\(\s*["']-|\bre\.(?:fullmatch|match)\s*\(|\.MatchString\s*\(|\.test\s*\(|isalnum\s*\(|isalpha\s*\(|isidentifier\s*\(|isdigit\s*\(|\bregexp\.(?:MustCompile|Compile)\b|validate_?(?:git_?)?(?:ref|revision|branch_?name)\w*\s*\(|(?:assert|ensure|validate|check)_?\w*(?:argv|flags)\w*\s*\(`)
 	shellTrueRe = regexp.MustCompile(`\bshell\s*(?:=|:)\s*(?:True|true)\b`)
 )
 
@@ -70,7 +70,7 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 		if mentions(f, guardRe, t) {
 			continue
 		}
-		lists := argLists{}
+		lists := newArgLists(t)
 		validated := map[string]bool{}
 		walkTaint(f, t, shellQuoteRe, func(st source.Stmt, taint *taintSet) {
 			lists.record(st.Text, f.Language)
@@ -155,6 +155,56 @@ var (
 	goAppendRe   = regexp.MustCompile(`^append\s*\(\s*([A-Za-z_]\w*)\s*,([\s\S]*)\)$`)
 	boundValueRe = regexp.MustCompile("^f?[\"'`]-{1,2}[\\w-]+=")
 )
+
+// newArgLists starts from the lists a helper receives from its caller.
+func newArgLists(t source.Tool) argLists {
+	l := argLists{}
+	for param, head := range t.OpenArgv {
+		l[param] = []string{param}
+		if head != "" {
+			l[param] = []string{head, param}
+		}
+	}
+	return l
+}
+
+// open returns the parameters of fn that receive a list where a tainted element is not
+// preceded by "--", with the literal each list starts with.
+func (l argLists) open(fn source.Func, args []string, taint *taintSet, lang source.Language) map[string]string {
+	var out map[string]string
+	for i, arg := range args {
+		if i >= len(fn.Params) {
+			break
+		}
+		arg = strings.TrimSpace(arg)
+		elems, ok := l[strings.TrimSuffix(arg, "...")]
+		if !ok {
+			if elems, ok = literalElements(arg, lang); !ok {
+				continue
+			}
+		}
+		elems = l.expand(elems)
+		for _, e := range elems {
+			e = strings.TrimSpace(e)
+			if e == `"--"` || e == `'--'` {
+				break
+			}
+			if boundValueRe.MatchString(e) || strings.HasPrefix(e, "...") || taint.find(e) == "" {
+				continue
+			}
+			head := strings.TrimSpace(elems[0])
+			if head == "" || !strings.ContainsRune("\"'`", rune(head[0])) {
+				head = ""
+			}
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[fn.Params[i]] = head
+			break
+		}
+	}
+	return out
+}
 
 // record follows one statement that creates or grows a list.
 func (l argLists) record(stmt string, lang source.Language) {

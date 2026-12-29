@@ -110,6 +110,9 @@ type Tool struct {
 	// FixedHost are the parameters of a helper view that receive a URL whose host the caller
 	// wrote: the model only controls what follows it.
 	FixedHost []string
+	// OpenArgv maps the parameters of a helper view that receive an argument list in which a
+	// model value is not preceded by "--" to the literal the list starts with, or "".
+	OpenArgv map[string]string
 	// Helper is set on synthetic tools that represent a helper function reached from a tool
 	// with tainted arguments: Name stays the calling tool's, Params are the helper parameters
 	// that receive tainted values, and Guards lists the caller bodies whose guard evidence

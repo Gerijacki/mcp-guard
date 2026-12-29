@@ -24,8 +24,8 @@ Put `--` before user-supplied positionals, reject values that start with `-`, or
 
 ## How it is detected
 
-A tainted element in the argv of `subprocess`, `child_process.spawn/execFile` or `exec.Command` where the program is a known option-heavy CLI and no `--` precedes the element. A list built before the call is followed too (`append`, `extend`, `push`, `+=`, Go's `append`), including a `--` added to it. A value joined to its flag, such as `--since={since}`, is not reported. A handler that rejects a leading `-`, matches values against a regular expression or checks them against an allowlist is skipped. Calls with `shell=True` belong to [MCPG004](MCPG004.md).
+A tainted element in the argv of `subprocess`, `child_process.spawn/execFile` or `exec.Command` where the program is a known option-heavy CLI and no `--` precedes the element. A list built before the call is followed too (`append`, `extend`, `push`, `+=`, Go's `append`), including a `--` added to it. So is one passed to a helper that runs the program. A value joined to its flag, such as `--since={since}`, is not reported. A handler that rejects a leading `-`, matches values against a regular expression or checks them against an allowlist is skipped. Calls with `shell=True` belong to [MCPG004](MCPG004.md).
 
 ## Not reported
 
-A handler that validates a git ref or branch name with a `validate_*` helper.
+A handler that validates a git ref or branch name with a `validate_*` helper. Nor is one that checks the argument list itself with a helper such as `assertSafeArgv` or `validate_flags`.
