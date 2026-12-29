@@ -140,6 +140,8 @@ type Tool struct {
 // HelperCall is one step of the way from a tool to a helper.
 type HelperCall struct {
 	Stmts  []string          // the caller's statements, comments removed
+	Before int               // how many of them run before the call
+	Checks string            // the parameters whose argument is checked or sanitized
 	Params []string          // the caller's tainted parameters
 	Args   map[string]string // callee parameter -> the argument expression it receives
 }

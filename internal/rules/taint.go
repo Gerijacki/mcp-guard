@@ -182,7 +182,7 @@ func walkTaint(f *source.File, t source.Tool, sanitizer *regexp.Regexp, visit fu
 // assignment whose right-hand side mentions a tainted value, the target does not become
 // tainted. Rules use it when only part of an expression matters (MCPG009: the host of a URL).
 func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, propagate func(stmt, rhs string, taint *taintSet) bool, visit func(st source.Stmt, taint *taintSet)) {
-	taint := newTaintSet(f.Language, withoutAll(t.Params, t.FixedParams))
+	taint := newTaintSet(f.Language, withoutAll(withoutAll(t.Params, t.FixedParams), cleanedByCallers(f, t, sanitizer)))
 	stmts := f.ToolStatements(t)
 	top := 0 // indentation of the handler's top-level statements
 	for i, st := range stmts {
