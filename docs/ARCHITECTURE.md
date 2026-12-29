@@ -28,7 +28,7 @@ The three phases make the result independent of scheduling: every decision that 
 | `internal/baseline` | Baseline files: accepted findings by fingerprint. |
 | `internal/lock` | Lock files: hashes of tool definitions and server launch commands (MCPG016). |
 | `internal/fetch` | `npm:`, `pypi:` and `github:` targets: resolve, download, verify the registry digest and unpack into a temporary directory. Archives are hostile input: size and file-count limits, no links, no path outside the destination. |
-| `internal/source` | `File` (content, lines, tools, servers), `Tool`, `Language`, and a **small language-aware lexer**: skipping strings/comments, bracket matching, splitting call arguments, parsing string literals (escapes, concatenation, Python prefixes), grouping lines into statements. |
+| `internal/source` | `File` (content, lines, tools, servers), `Tool`, `Language`, and a **small language-aware lexer**: skipping strings/comments, bracket matching, splitting call arguments, parsing string literals (escapes, concatenation, Python prefixes), grouping lines into statements (a multiline conditional is one; the body of a callback given to an unassigned call is read statement by statement). |
 | `internal/extract` | Finds MCP tools, resources and prompts per language and SDK, the functions defined in each file (helpers), and servers in MCP client configs (JSON/JSONC, YAML, TOML). |
 | `internal/rules` | `Rule` interface, the built-in rules (`mcpgNNN_*.go`), the taint-lite engine (`taint.go`), helper summaries (`helpers.go`), `extend:` support, YAML custom rules. |
 | `internal/scanner` | File walking, the three-phase parallel pipeline, the cross-file function index, ignores, suppression comments, post-processing. |

@@ -215,8 +215,8 @@ func firstOperand(expr string) string {
 	return ""
 }
 
-// urlHostPart returns the leading part of a URL-building expression, up to the first slash
-// that is part of a string literal (the end of the host). Interpolated and concatenated
+// urlHostPart returns the leading part of a URL-building expression, up to the first "/", "?"
+// or "#" that is part of a string literal (the end of the host). Interpolated and concatenated
 // values before that slash are part of it; everything after it is path, query or fragment.
 // An expression without such a slash is returned whole.
 func urlHostPart(expr string) string {
@@ -245,7 +245,7 @@ func urlHostPart(expr string) string {
 				i++
 			}
 			interp = 1
-		case c == '/':
+		case c == '/' || c == '?' || c == '#':
 			return expr[:i]
 		}
 	}

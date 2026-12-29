@@ -88,3 +88,22 @@ export async function handleToolCall(name: string, args: any) {
 		t.Fatalf("findings = %v (all: %+v)", got, res.Findings)
 	}
 }
+
+// What a callback assigns is followed to the sink.
+func TestAssignmentsInsideCallbacksAreFollowed(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "server.ts", `import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+const server = new McpServer({ name: "m", version: "1" });
+server.tool("pdf", "Save", {}, async (args) => {
+  return withPage(async (page) => {
+    const options = {
+      path: path.resolve(args.outputPath || ".", "a.pdf"),
+    };
+    await page.pdf(options);
+  });
+});
+`)
+	if got := findingsIn(scanDir(t, dir, Options{}), "MCPG001", "server.ts"); len(got) != 1 {
+		t.Fatalf("findings = %v", got)
+	}
+}
