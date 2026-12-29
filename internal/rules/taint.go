@@ -162,6 +162,7 @@ func (t *taintSet) find(text string) string {
 		text = re.ReplaceAllString(text, "${1} ${2}")
 	}
 	text = source.MaskStringText(text, t.lang) // "report.txt" does not use report
+	text = maskNumbers(text, t.lang)
 	for _, id := range t.order {
 		if t.has[id] && source.ContainsIdent(text, id) {
 			return id
