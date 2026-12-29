@@ -122,6 +122,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 		}
 		normalized := mentions(f, pathNormalizeRe, t) || (f.Language == source.TypeScript && mentions(f, tsJoinRe, t))
 		guarded := false
+		browser := browserPaths{lang: f.Language, options: map[string]string{}}
 		walkTaintWith(f, t, cleanRe, pathPropagates, func(st source.Stmt, taint *taintSet) {
 			if guarded {
 				return
@@ -137,8 +138,15 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 					library = arg
 				}
 			}
-			isWrite := writes.MatchString(st.Text) || library != ""
-			isRead := !isWrite && (reads.MatchString(st.Text) || (r.ext.sinks != nil && r.ext.sinks.MatchString(st.Text)))
+			browser.remember(st.Text, taint)
+			uploaded, rendered := browser.in(st.Text)
+			for _, arg := range append(uploaded, rendered...) {
+				if taint.find(arg) != "" {
+					library = arg // the only argument of the call that names a file
+				}
+			}
+			isWrite := writes.MatchString(st.Text) || (library != "" && !contains(uploaded, library))
+			isRead := !isWrite && (reads.MatchString(st.Text) || contains(uploaded, library) || (r.ext.sinks != nil && r.ext.sinks.MatchString(st.Text)))
 			if isRead && f.Language == source.Python && pyWriteModeRe.MatchString(st.Text) {
 				isWrite, isRead = true, false
 			}

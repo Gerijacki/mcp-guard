@@ -27,10 +27,13 @@ var ssrfSinks = map[source.Language][]ssrfSink{
 		{re: regexp.MustCompile(`\b(?:client|session|http|http_client|async_client)\.request\s*\(`), urlArgs: []int{1, 0}},
 		{re: regexp.MustCompile(`\burlopen\s*\(|\burllib\.request\.Request\s*\(|\burllib3\.PoolManager\(\)\.request\s*\(`), urlArgs: []int{0, 1}},
 		{re: regexp.MustCompile(`\.goto\s*\(`), urlArgs: []int{0}},
+		{re: regexp.MustCompile(`\b(?:api_context|request_context|page\.request|context\.request)\.(?:get|post|put|patch|delete|head|fetch)\s*\(`), urlArgs: []int{0}},
 	},
 	source.TypeScript: {
 		{re: regexp.MustCompile(`(?:^|[^.\w$])fetch\s*\(|\baxios(?:\.(?:get|post|put|patch|delete|head|request))?\s*\(|\bgot(?:\.(?:get|post|put|patch|delete|stream))?\s*\(|\bky(?:\.(?:get|post|put|patch|delete))?\s*\(|\bundici\.(?:request|fetch)\s*\(|\bnode-?fetch\s*\(|\bsuperagent\.(?:get|post|put|delete)\s*\(`), urlArgs: []int{0}},
 		{re: regexp.MustCompile(`\bhttps?\.(?:get|request)\s*\(`), urlArgs: []int{0}},
+		// Playwright's APIRequestContext.
+		{re: regexp.MustCompile(`\b(?:apiContext|apiRequestContext|requestContext|page\.request|context\.request)\.(?:get|post|put|patch|delete|head|fetch)\s*\(`), urlArgs: []int{0}},
 		{re: regexp.MustCompile(`\.goto\s*\(`), urlArgs: []int{0}},
 	},
 	source.Go: {
@@ -83,7 +86,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 	if r.ext.sinks != nil {
 		sinks = append(append([]ssrfSink(nil), sinks...), ssrfSink{re: r.ext.sinks, urlArgs: []int{0}})
 	}
-	if r.ext.sinks == nil && !containsAny(f.Content, "http", "fetch", "axios", "got", "ky", "undici", "superagent", "goto", "urlopen", "request") {
+	if r.ext.sinks == nil && !containsAny(f.Content, "http", "fetch", "axios", "got", "ky", "undici", "superagent", "goto", "urlopen", "request", "Context") {
 		return nil
 	}
 	builders := urlBuildersOf(f)
