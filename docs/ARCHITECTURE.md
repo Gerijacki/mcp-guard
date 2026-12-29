@@ -71,7 +71,7 @@ Rules that need dataflow (MCPG001, 004, 005, 009, 010, 012 and custom `requires-
 
 1. The tool's `Params` start as tainted.
 2. Statements of the handler body are visited **in order**. Each rule inspects a statement with the current taint set (sink matching).
-3. Assignments (`x = ...`, `const {a, b} = ...`, `a, err := ...`, `for x in ...`, `with f() as x`, `d["k"] = ...`, `self.x = ...`, `xs.append(...)`) whose right-hand side mentions a tainted identifier taint the left-hand side, unless the right-hand side calls a rule-specific **sanitizer**, in which case the target becomes clean. A clean overwrite at the top level of the handler (`cmd = "ls"`) also clears the taint; inside a branch it does not, because it may not run.
+3. Assignments (`x = ...`, `const {a, b} = ...`, `a, err := ...`, `for x in ...`, `with f() as x`, `d["k"] = ...`, `self.x = ...`, `xs.append(...)`) whose right-hand side mentions a tainted identifier taint the left-hand side, unless the right-hand side calls a rule-specific **sanitizer**, in which case the target becomes clean. A clean overwrite at the top level of the handler (`cmd = "ls"`) also clears the taint; inside a branch it does not, because it may not run. A value read only to be converted to a number or a boolean (`Number(x)`, `int(x)`, `strconv.Atoi(x)`) is not a use of it, for any rule: nothing of its text survives.
 
 Before rules read them, statements are rewritten so that imported aliases use their canonical spelling (`from subprocess import run` → `subprocess.run`, `import { exec as run }` → `exec`), in `internal/source/imports.go`. A name that a function or parameter of the file redefines is left alone.
 
