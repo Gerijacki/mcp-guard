@@ -3,6 +3,7 @@ package rules
 import (
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
@@ -58,7 +59,7 @@ type CrossCall struct {
 }
 
 func (c CrossCall) key() string {
-	return c.Origin.Path + "|" + c.Fn.Name + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",")
+	return c.Origin.Path + "|" + c.Fn.Name + "@" + strconv.Itoa(c.Fn.BodyFrom) + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",")
 }
 
 // view turns the call into a synthetic tool whose body is the helper's.
@@ -157,6 +158,27 @@ func methodCalls(f *source.File, stmt, current string) (names []string, parens [
 		}
 	}
 	return names, parens
+}
+
+// const run = logging.wrapHandler(dispatch), const safe = withRetry(dispatch)
+var wrapperAliasRe = regexp.MustCompile(`\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:[A-Za-z_$][\w$]*\.)*(?:wrap|with[A-Z_])\w*\s*\(\s*([A-Za-z_$][\w$]*)\s*[,)]`)
+
+// wrapperAliases maps the name of a wrapped function to the function: calling one runs the other.
+func wrapperAliases(f *source.File) map[string]string {
+	if m, ok := f.Cache["wrapperAliases"].(map[string]string); ok {
+		return m
+	}
+	m := map[string]string{}
+	if f.Language == source.TypeScript {
+		for _, a := range wrapperAliasRe.FindAllStringSubmatch(f.Skeleton(), -1) {
+			m[a[1]] = a[2]
+		}
+	}
+	if f.Cache == nil {
+		f.Cache = map[string]any{}
+	}
+	f.Cache["wrapperAliases"] = m
+	return m
 }
 
 // taintBodies is toolBodies plus the same-file helper views. Calls into other files are only
@@ -292,6 +314,9 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			names, parens = append(names, n...), append(parens, p...)
 		}
 		for i, name := range names {
+			if target, ok := wrapperAliases(f)[name]; ok {
+				name = target
+			}
 			fn, local := h.funcs[name]
 			var origin *source.File
 			if !local {

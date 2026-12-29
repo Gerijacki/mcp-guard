@@ -22,6 +22,8 @@ var wantCounts = map[string]int{
 	"MCPG001/vulnerable/browser_files.ts":           4,
 	"MCPG001/vulnerable/browser_files.py":           2,
 	"MCPG001/vulnerable/upload.go":                  1,
+	"MCPG001/vulnerable/content_read.ts":            1,
+	"MCPG010/vulnerable/js_yaml.ts":                 1,
 	"MCPG001/vulnerable/temp_dir.py":                2,
 	"MCPG004/vulnerable/model_argv_helper.py":       1,
 	"MCPG007/vulnerable/include_secrets.py":         2,

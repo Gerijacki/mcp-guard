@@ -147,7 +147,7 @@ func extractTypeScript(f *source.File) []source.Tool {
 		if len(args) < 2 {
 			continue
 		}
-		if params, from, to, ok := tsHandler(f, args[1].Start, args[1].End); ok {
+		if params, from, to, ok := tsWrappedHandler(f, args[1], 0); ok {
 			t := source.Tool{
 				Name: "CallToolRequestSchema handler", Line: f.LineAt(m[0]), Dispatcher: true,
 				Annotations: map[string]string{},
@@ -348,6 +348,31 @@ func tsReceiver(s string, dot int) string {
 
 // tsHandler parses a function expression in s[off:limit] (arrow function, function
 // expression or declaration) and returns its parameter names and body byte range.
+// tsWrapperRe matches a handler given to a call, such as withLogging(async (request) => ...).
+var tsWrapperRe = regexp.MustCompile(`^\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)*([A-Za-z_$][\w$]*)\s*\(`)
+
+const maxWrappers = 3
+
+// tsWrappedHandler is tsHandler for a handler that may be wrapped in other calls.
+func tsWrappedHandler(f *source.File, arg source.Segment, depth int) ([]string, int, int, bool) {
+	s := f.Code()
+	m := tsWrapperRe.FindStringSubmatchIndex(s[arg.Start:arg.End])
+	if m == nil || s[arg.Start+m[2]:arg.Start+m[3]] == "async" || s[arg.Start+m[2]:arg.Start+m[3]] == "function" {
+		return tsHandler(f, arg.Start, arg.End)
+	}
+	open := arg.Start + m[1] - 1
+	close := source.MatchClose(s, open, source.TypeScript)
+	if close < 0 || depth >= maxWrappers {
+		return nil, 0, 0, false
+	}
+	for _, inner := range source.SplitArgs(s, open+1, close, source.TypeScript) {
+		if params, from, to, ok := tsWrappedHandler(f, inner, depth+1); ok && strings.Contains(s[inner.Start:from], "=>") {
+			return params, from, to, ok
+		}
+	}
+	return nil, 0, 0, false
+}
+
 func tsHandler(f *source.File, off, limit int) ([]string, int, int, bool) {
 	s := f.Code()
 	i := source.SkipSpace(s, off)

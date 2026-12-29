@@ -59,10 +59,28 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 		return nil, source.Func{}, false
 	}
 	e := defs[0]
-	if !related(from, e.f) {
+	if !related(from, e.f) && !importsClass(from, name) {
 		return nil, source.Func{}, false
 	}
 	return e.f, e.fn, true
+}
+
+// importsClass reports whether name is Class.method and from imports Class by name. The class
+// may come through an index file that re-exports it, so its module need not be mentioned.
+func importsClass(from *source.File, name string) bool {
+	class, _, ok := strings.Cut(name, ".")
+	if !ok || from.Language == source.Go || !strings.Contains(from.Content, class) {
+		return false
+	}
+	return importRe(from.Language, class).MatchString(from.Content)
+}
+
+// importRe matches an import of name from the project itself.
+func importRe(lang source.Language, name string) *regexp.Regexp {
+	if lang == source.Python {
+		return regexp.MustCompile(`(?m)^[ \t]*from[ \t]+[\w.]+[ \t]+import[ \t]+(?:\([^)]*|[^(\n]*)\b` + regexp.QuoteMeta(name) + `\b`)
+	}
+	return regexp.MustCompile(`(?m)^[ \t]*import\s[^;'"]*\b` + regexp.QuoteMeta(name) + `\b[^;'"]*\sfrom\s*["']\.`)
 }
 
 // resolveAlias follows "from module import original as name" to the one definition of

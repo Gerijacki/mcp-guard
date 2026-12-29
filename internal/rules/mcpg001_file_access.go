@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
 	"github.com/Gerijacki/mcp-guard/internal/source"
@@ -62,6 +63,42 @@ func librarySinkPaths(f *source.File, stmt string) []string {
 		}
 	}
 	return out
+}
+
+// The calls that take the data to write after (or, for a Python path object, instead of) the
+// path. A model that only chooses the contents does not choose which file is touched.
+var writeDataCalls = compileByLang(map[source.Language]string{
+	source.Python:     `\.write_(?:text|bytes)\s*\(`,
+	source.TypeScript: `\b(?:writeFile|writeFileSync|appendFile|appendFileSync|outputFile|outputFileSync)\s*\(`,
+	source.Go:         `\b(?:os|ioutil)\.WriteFile\s*\(`,
+})
+
+// withoutContents removes the data arguments of the writes in stmt, keeping those that read a
+// file themselves: writeFile(dest, readFileSync(src)) still names src.
+func withoutContents(stmt string, lang source.Language, reads *regexp.Regexp) string {
+	re := writeDataCalls[lang]
+	if re == nil {
+		return stmt
+	}
+	var out strings.Builder
+	done := 0
+	for _, loc := range re.FindAllStringIndex(stmt, -1) {
+		open := loc[1] - 1
+		end := source.MatchClose(stmt, open, lang)
+		if open < done || end < 0 {
+			continue
+		}
+		out.WriteString(stmt[done : open+1])
+		for i, seg := range source.SplitArgs(stmt, open+1, end, lang) {
+			arg := seg.Text(stmt)
+			if (i == 0 && lang != source.Python) || reads.MatchString(arg) {
+				out.WriteString(arg + ",")
+			}
+		}
+		done = end
+	}
+	out.WriteString(stmt[done:])
+	return out.String()
 }
 
 // Node's path.join also collapses "..". Python's os.path.join does not.
@@ -153,7 +190,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 			if (!isWrite && !isRead) || sanitizeRe.MatchString(st.Text) || guard.covers(st.Text) {
 				return
 			}
-			p := taint.find(st.Text)
+			p := taint.find(withoutContents(st.Text, f.Language, reads))
 			if library != "" {
 				p = taint.find(library)
 			}

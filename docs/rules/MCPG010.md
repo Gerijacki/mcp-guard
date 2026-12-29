@@ -34,4 +34,4 @@ Use `yaml.safe_load`, `torch.load(..., weights_only=True)` and `numpy.load` with
 
 ## How it is detected
 
-A tainted parameter reaches the first argument of the listed Python, TypeScript or Go sinks. `yaml.load` with a `SafeLoader`, `torch.load(weights_only=True)`, `numpy.load` without `allow_pickle=True` and `require("literal")` are not reported. A handler that checks the value against an `ALLOWED_*` set or restricts the unpickler is skipped.
+A tainted parameter reaches the first argument of the listed Python, TypeScript or Go sinks. `yaml.load` with a `SafeLoader`, JavaScript's `yaml.load` without a `schema` option (safe since js-yaml 4), `torch.load(weights_only=True)`, `numpy.load` without `allow_pickle=True` and `require("literal")` are not reported. A handler that checks the value against an `ALLOWED_*` set or restricts the unpickler is skipped.
