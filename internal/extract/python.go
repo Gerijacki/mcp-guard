@@ -27,6 +27,9 @@ var (
 	pyOnHandlerRe = regexp.MustCompile(`\bon_(call_tool|read_resource|get_prompt)\s*=\s*(?:self\.)?([A-Za-z_]\w*)`)
 )
 
+// -> Repo:, -> "Repo":, -> repos.Repo:
+var pyReturnsRe = regexp.MustCompile(`^\s*->\s*["']?(?:\w+\.)*([A-Z]\w*)["']?\s*:$`)
+
 var pyReceiverRe = regexp.MustCompile(`@[ \t]*([A-Za-z_][\w.]*)\.\w+$`)
 
 // pyReceiver returns "mcp" for the decorator text "@mcp.tool".
@@ -47,6 +50,7 @@ type pyFunc struct {
 	bodyFrom, bodyTo   int // offsets
 	doc                string
 	docLine            int
+	returns            string // annotated return class
 }
 
 func extractPython(f *source.File) []source.Tool {
@@ -254,6 +258,10 @@ func pyFunction(f *source.File, loc []int) (pyFunc, bool) {
 		return fn, false
 	}
 	colonOff := close + colon
+	// The annotation may hold a ":" of its own only inside a subscript, which is no class.
+	if m := pyReturnsRe.FindStringSubmatch(s[close+1 : min(len(s), colonOff+1)]); m != nil {
+		fn.returns = m[1]
+	}
 	colonLine := f.LineAt(colonOff)
 	fn.bodyStart = colonLine + 1
 	if rest := strings.TrimSpace(s[colonOff+1 : f.LineEnd(colonLine)]); rest != "" && !strings.HasPrefix(rest, "#") {

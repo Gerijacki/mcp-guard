@@ -52,6 +52,9 @@ func key(lang source.Language, name string) string { return string(lang) + "|" +
 // resolve implements rules.Resolver.
 func (ix *index) resolve(from *source.File, name string) (*source.File, source.Func, bool) {
 	defs := ix.byName[key(from.Language, name)]
+	if len(defs) > 1 && !strings.Contains(name, ".") && rules.ImportsName(from, name) {
+		defs = functionsOnly(defs)
+	}
 	if len(defs) == 0 && from.Language == source.Python {
 		return ix.resolveAlias(from, name)
 	}
@@ -63,6 +66,17 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 		return nil, source.Func{}, false
 	}
 	return e.f, e.fn, true
+}
+
+// functionsOnly leaves out the methods, which a bare imported name cannot mean.
+func functionsOnly(defs []entry) []entry {
+	var out []entry
+	for _, e := range defs {
+		if e.fn.Class == "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // importsClass reports whether name is Class.method and from imports Class by name. The class

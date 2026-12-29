@@ -59,7 +59,11 @@ func pyFuncs(f *source.File) {
 	s := f.Code()
 	for _, loc := range pyDefRe.FindAllStringSubmatchIndex(s, maxFuncs) {
 		if fn, ok := pyFunction(f, loc); ok {
+			n := len(f.Funcs)
 			addFunc(f, fn.name, fn.params, fn.bodyFrom, fn.bodyTo, fn.line)
+			if len(f.Funcs) > n {
+				f.Funcs[n].Returns = fn.returns
+			}
 		}
 	}
 }

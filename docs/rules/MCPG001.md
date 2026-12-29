@@ -45,7 +45,7 @@ f, err := root.Create(name)
 
 ## How it is detected
 
-Inside each tool handler, values derived from tool parameters are followed through assignments to filesystem sinks (`open(..., "w")`, `os.remove`, `shutil.rmtree`, `fs.writeFile`, `fs.unlink`, `os.WriteFile`, `os.ReadFile`, …). The finding is dropped when the handler contains a containment check such as `is_relative_to`, `commonpath`, `startswith`/`startsWith`, `path.relative`, `filepath.IsLocal`, `filepath.Rel`, `os.OpenRoot`, `secure_filename` or a helper named like `safe_path`/`validate_path`.
+Inside each tool handler, values derived from tool parameters are followed through assignments to filesystem sinks (`open(..., "w")`, `os.remove`, `shutil.rmtree`, `fs.writeFile`, `fs.unlink`, `os.WriteFile`, `os.ReadFile`, …). The finding is dropped when the handler contains a containment check such as `is_relative_to`, `commonpath`, `startswith`/`startsWith`, `path.relative`, `filepath.IsLocal`, `filepath.Rel`, `os.OpenRoot`, `secure_filename` or a helper named like `safe_path`/`validate_path`. In Python and TypeScript, the result of a function of the same file that makes such a check and raises when it fails (or only returns what such a function returned) is not a model-chosen path either.
 
 Details that keep it precise:
 

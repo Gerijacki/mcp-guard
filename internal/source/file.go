@@ -158,6 +158,8 @@ type Func struct {
 	Class  string
 	Name   string
 	Params []string
+	// Returns is the class a Python method is annotated to return, "" otherwise.
+	Returns string
 	// BodyFrom/BodyTo are the byte offsets [from, to) of the body; BodyStart/BodyEnd its lines.
 	BodyFrom, BodyTo   int
 	BodyStart, BodyEnd int
