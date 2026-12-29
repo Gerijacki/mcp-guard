@@ -74,5 +74,5 @@ Robustness: `FuzzAnalyze` (CI job `fuzz`) and `TestPathologicalInputs` (skipped 
 
 - A real parser behind the extractors (tree-sitter via a pure-Go runtime, or per-language parsers) for exact scoping, imports and aliases; name-based helper resolution would then become import-based.
 - More SDKs and languages (Java, Kotlin, C#, Rust).
-- DNS-rebinding / Origin-validation checks for local HTTP servers.
-- Scanning installed third-party servers (npm/PyPI package or Docker image) before adding them to a client.
+- Following Origin/Host checks and authentication set up in another file (MCPG008, MCPG018).
+- Scanning Docker images of third-party servers (`npm:` and `pypi:` targets exist).

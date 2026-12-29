@@ -61,6 +61,7 @@ repos:
             MCPG006: 1
             MCPG011: 2
             MCPG017: 1
+            MCPG018: 1
       labels:
         - rule: MCPG006
           file: examples/stories/stickynotes/server.py
@@ -80,6 +81,10 @@ repos:
           tool: forecast
           label: tp
           note: 'The tutorial registers two tools named forecast and its own comment says the second registration is dropped: exactly the shadowing the rule describes.'
+        - rule: MCPG018
+          file: examples/stories/_hosting.py
+          label: tp
+          note: The story servers listen on 127.0.0.1 with DNS rebinding protection off and no authentication. The reason given (the in-process client sends no Origin) does not keep a browser out. Example code, low impact.
     - name: mark3labs/mcp-go
       commit: d74db509452d46e0521fe43b9e3dfa77350e8b0a
       expect:
