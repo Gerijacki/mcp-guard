@@ -151,7 +151,7 @@ func TestPoisoningRuleDoesNotReportMissingForDynamicDescriptions(t *testing.T) {
 }
 
 func TestURLHostAnalysis(t *testing.T) {
-	taint := newTaintSet([]string{"host", "path", "url"})
+	taint := newTaintSet(source.TypeScript, []string{"host", "path", "url"})
 	cases := []struct {
 		expr string
 		want string
@@ -173,10 +173,16 @@ func TestURLHostAnalysis(t *testing.T) {
 		{`os.path.join(root, path)`, "path"}, // not a URL expression: whole-argument taint
 	}
 	for _, c := range cases {
+		lang := source.TypeScript
+		if strings.HasPrefix(c.expr, "f\"") {
+			lang = source.Python
+		}
+		taint.lang = lang
 		if got := urlHostTainted(c.expr, taint); got != c.want {
 			t.Errorf("urlHostTainted(%q) = %q, want %q", c.expr, got, c.want)
 		}
 	}
+	taint.lang = source.TypeScript
 	// A variable built from a constant host does not carry the taint of its path part.
 	if ssrfPropagates("", "`${BASE}/alerts/${path}`", taint) {
 		t.Error("constant host + tainted path must not taint the variable")

@@ -61,8 +61,8 @@ func (r sqlInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 	sanitizer := r.ext.withSanitizers(sqlSanitizerRe)
 	var out []finding.Finding
 	for _, t := range tools {
-		sqlVars := newTaintSet(nil) // variables holding SQL built from tainted input
-		sqlText := newTaintSet(nil) // variables holding SQL text (possibly constant)
+		sqlVars := newTaintSet(f.Language, nil) // variables holding SQL built from tainted input
+		sqlText := newTaintSet(f.Language, nil) // variables holding SQL text (possibly constant)
 		walkTaint(f, t, sanitizer, func(st source.Stmt, taint *taintSet) {
 			text := st.Text
 			if sqlAllowRe.MatchString(text) {
