@@ -203,11 +203,39 @@ func goHandler(f *source.File, arg source.Segment) ([]string, int, int, bool) {
 	if goFuncLitRe.MatchString(text) {
 		return goFuncAt(f, start+strings.IndexByte(text, '('))
 	}
+	if params, from, to, ok := goWrappedLiteral(f, arg, 0); ok {
+		return params, from, to, ok
+	}
 	ids := source.Identifiers(text)
 	for i := len(ids) - 1; i >= 0; i-- {
 		re := cachedRegexp(strings.ReplaceAll(goFuncDeclTmpl, "%s", regexp.QuoteMeta(ids[i])))
 		if loc := re.FindStringIndex(s); loc != nil {
 			return goFuncAt(f, loc[1]-1)
+		}
+	}
+	return nil, 0, 0, false
+}
+
+// goWrappedLiteral finds the function literal given to a wrapper call, such as
+// withRecovery("name", func(...) {...}), through up to maxWrappers of them.
+func goWrappedLiteral(f *source.File, arg source.Segment, depth int) ([]string, int, int, bool) {
+	s := f.Code()
+	open := strings.IndexByte(f.Skeleton()[arg.Start:arg.End], '(')
+	if open < 0 || depth >= maxWrappers {
+		return nil, 0, 0, false
+	}
+	open += arg.Start
+	close := source.MatchClose(s, open, source.Go)
+	if close < 0 {
+		return nil, 0, 0, false
+	}
+	for _, inner := range source.SplitArgs(s, open+1, close, source.Go) {
+		start := source.SkipSpace(s, inner.Start)
+		if text := s[start:inner.End]; goFuncLitRe.MatchString(text) {
+			return goFuncAt(f, start+strings.IndexByte(text, '('))
+		}
+		if params, from, to, ok := goWrappedLiteral(f, inner, depth+1); ok {
+			return params, from, to, ok
 		}
 	}
 	return nil, 0, 0, false
