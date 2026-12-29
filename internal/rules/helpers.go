@@ -273,12 +273,13 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t)
 	}
 	own := "" // the caller's code, built once: it guards every helper it calls
+	builders := urlBuildersOf(f)
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
 		if id := literalArgv(st.Text, f.Language); id != "" {
 			literal[id] = true
 		}
 		if a, ok := parseAssign(st.Text); ok && len(a.ids) == 1 {
-			fixed[a.ids[0]] = hasFixedHost(a.rhs, taint)
+			fixed[a.ids[0]] = hasFixedHost(builders.mask(a.rhs), taint)
 		}
 		validated := validationRe.MatchString(st.Text)
 		var names []string
@@ -308,7 +309,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				continue
 			}
 			argv := paramsWhere(fn, args, func(a string) bool { return literal[a] || hasLiteralHead(a, f.Language) })
-			hosts := paramsWhere(fn, args, func(a string) bool { return fixed[a] || hasFixedHost(a, taint) })
+			hosts := paramsWhere(fn, args, func(a string) bool { return fixed[a] || hasFixedHost(builders.mask(a), taint) })
 			if own == "" {
 				own = f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo})
 			}

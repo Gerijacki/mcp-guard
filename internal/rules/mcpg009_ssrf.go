@@ -86,6 +86,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 	if r.ext.sinks == nil && !containsAny(f.Content, "http", "fetch", "axios", "got", "ky", "undici", "superagent", "goto", "urlopen", "request") {
 		return nil
 	}
+	builders := urlBuildersOf(f)
 	var out []finding.Finding
 	for _, t := range tools {
 		t.FixedParams = append(slices.Clip(t.FixedParams), t.FixedHost...)
@@ -94,7 +95,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 			continue
 		}
 		stores := map[string]bool{} // clients of a cache or a database
-		walkTaintWith(f, t, guardRe, propagates(t), func(st source.Stmt, taint *taintSet) {
+		walkTaintWith(f, t, guardRe, propagates(t, builders), func(st source.Stmt, taint *taintSet) {
 			if m := clientAssignRe.FindStringSubmatch(st.Text); m != nil {
 				stores[m[1]] = storeClientRe.MatchString(m[2])
 			}
@@ -111,7 +112,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 				p := ""
 				for _, i := range s.urlArgs {
 					if i < len(args) {
-						if p = urlHostTainted(args[i], taint); p != "" {
+						if p = urlHostTainted(builders.mask(args[i]), taint); p != "" {
 							break
 						}
 					}
@@ -119,7 +120,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 				if p == "" {
 					for _, a := range args { // url=... keyword argument
 						if m := urlKeywordRe.FindStringSubmatch(a); m != nil {
-							if p = urlHostTainted(m[1], taint); p != "" {
+							if p = urlHostTainted(builders.mask(m[1]), taint); p != "" {
 								break
 							}
 						}
@@ -150,6 +151,12 @@ func urlHostTainted(arg string, taint *taintSet) string {
 	arg = strings.TrimSpace(strings.TrimPrefix(arg, "await "))
 	if constTableRe.MatchString(arg) {
 		return "" // SOURCE_URLS[key]: a lookup in a fixed table is an allowlist
+	}
+	if branches := ternaryBranches(arg); branches != nil { // the condition is not the URL
+		if p := urlHostTainted(branches[0], taint); p != "" {
+			return p
+		}
+		return urlHostTainted(branches[1], taint)
 	}
 	if host, ok := sprintfHost(arg); ok {
 		return taint.find(host)
@@ -250,10 +257,16 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) || keepsClean(stmt, r, taint) {
 		return false
 	}
+	if taint.find(r) == "" {
+		return false
+	}
+	if branches := ternaryBranches(r); branches != nil {
+		return ssrfPropagates(stmt, branches[0], taint) || ssrfPropagates(stmt, branches[1], taint)
+	}
 	// new URL(x) points where x does. With a second argument x may be relative to it.
 	if m := newURLRe.FindStringIndex(r); m != nil {
 		if args := callArgs(r, m[1]-1, source.TypeScript); len(args) == 1 {
-			r = args[0]
+			return ssrfPropagates(stmt, args[0], taint) // which may be a conditional
 		}
 	}
 	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) {
@@ -283,10 +296,10 @@ func isPaginationLink(rhs string, t source.Tool) bool {
 }
 
 // propagates is ssrfPropagates plus the links returned by the APIs a tool calls.
-func propagates(t source.Tool) func(stmt, rhs string, taint *taintSet) bool {
+func propagates(t source.Tool, builders *urlBuilders) func(stmt, rhs string, taint *taintSet) bool {
 	return func(stmt, rhs string, taint *taintSet) bool {
 		r := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rhs), "await "))
-		return !isPaginationLink(r, t) && ssrfPropagates(stmt, rhs, taint)
+		return !isPaginationLink(r, t) && ssrfPropagates(stmt, builders.mask(rhs), taint)
 	}
 }
 
