@@ -280,23 +280,29 @@ func pyFunction(f *source.File, loc []int) (pyFunc, bool) {
 	}
 
 	// Docstring: the first statement of the body, if it is a string literal.
-	for n := fn.bodyStart; n <= fn.bodyEnd; n++ {
+	if fn.bodyStart != colonLine {
+		fn.doc, fn.docLine = pyDocstring(f, fn.bodyStart)
+	}
+	return fn, true
+}
+
+// pyDocstring returns the string literal that is the first statement at line or after it, and
+// its line.
+func pyDocstring(f *source.File, line int) (string, int) {
+	for n := line; n <= len(f.Lines); n++ {
 		t := strings.TrimSpace(f.Line(n))
-		if t == "" {
+		if t == "" || strings.HasPrefix(t, "#") {
 			continue
-		}
-		if n == colonLine {
-			break
 		}
 		if strings.IndexAny(t[:1], `"'`) == 0 || (len(t) > 1 && strings.IndexAny(t[:1], "rRuU") == 0 && strings.IndexAny(t[1:2], `"'`) == 0) {
 			off := f.LineStart(n) + strings.Index(f.Line(n), t[:1])
-			if v, _, ok := source.ParseStringLiteral(s, off, source.Python); ok {
-				fn.doc, fn.docLine = cleanDoc(v), n
+			if v, _, ok := source.ParseStringLiteral(f.Code(), off, source.Python); ok {
+				return cleanDoc(v), n
 			}
 		}
 		break
 	}
-	return fn, true
+	return "", 0
 }
 
 // pyParams returns parameter names from a def signature, skipping self/cls and the

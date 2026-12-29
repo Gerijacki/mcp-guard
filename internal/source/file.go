@@ -127,6 +127,9 @@ type Tool struct {
 	// Kind is "" for a tool, "resource" or "prompt" for the other MCP primitives whose
 	// handlers also take model-influenced input and are analyzed like tools.
 	Kind string
+	// HintsElsewhere is true when the framework declares the annotation hints where it
+	// registers the tool, out of sight of the code that defines it.
+	HintsElsewhere bool
 }
 
 // Noun names the kind of primitive for messages: "Tool", "Resource" or "Prompt".
@@ -173,6 +176,15 @@ type ConfigServer struct {
 }
 
 // File is a scanned file.
+// ClassDecl is a class statement. Frameworks with their own tool registry make a class a
+// tool by deriving it from a base, which may be declared in another file.
+type ClassDecl struct {
+	Name  string
+	Bases []string // last segment of each base: "Tool" for tools.Tool
+	// Tool is what the class would be as a tool, nil when it has nothing to run.
+	Tool *Tool
+}
+
 type File struct {
 	// Path is the slash-separated path used in reports.
 	Path     string
@@ -186,6 +198,10 @@ type File struct {
 	Handlers []Tool
 	// Funcs are the functions defined in the file (see Func), filled by extract.Extract.
 	Funcs []Func
+	// Classes and UsesMCP are what is needed to decide, once every file is read, which
+	// classes are tools.
+	Classes []ClassDecl
+	UsesMCP bool
 	// Types maps a variable or field that holds an object ("repo", "self.client",
 	// "this.client") to the name of its class, when the file says so unambiguously.
 	Types map[string]string

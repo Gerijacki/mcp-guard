@@ -19,6 +19,7 @@ func Extract(f *source.File) {
 	switch f.Language {
 	case source.Python:
 		f.Tools = extractPython(f)
+		f.Classes, f.UsesMCP = pyClassDecls(f), pyMCPImportRe.MatchString(f.Skeleton())
 	case source.TypeScript:
 		f.Tools = extractTypeScript(f)
 	case source.Go:
