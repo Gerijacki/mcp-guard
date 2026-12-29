@@ -17,6 +17,7 @@ import (
 // wantCounts pins the exact number of findings per vulnerable fixture so that both
 // missed detections and new duplicates show up as test failures.
 var wantCounts = map[string]int{
+	"MCPG001/vulnerable/derived_in_one_caller.py":   1,
 	"MCPG001/vulnerable/sanitized_in_one_caller.py": 1,
 	"MCPG001/vulnerable/checked_other_value.py":     2,
 	"MCPG001/vulnerable/files.py":                   2,

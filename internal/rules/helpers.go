@@ -306,8 +306,9 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	builders := urlBuildersOf(f)
 	var stmts []string // the caller's statements, built once like own
 	lists := newArgLists(t)
-	before := -1           // statements walked before the current one
-	checked, read := "", 0 // those of stmts[:read] that check or sanitize something
+	before := -1                 // statements walked before the current one
+	checked, read := "", 0       // those of stmts[:read] that check or sanitize something
+	derived := map[string]bool{} // values that come out of them
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
 		before++
 		if id := literalArgv(st.Text, f.Language); id != "" {
@@ -360,12 +361,14 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				}
 			}
 			for ; read < min(before, len(stmts)); read++ {
-				if checkingRe.MatchString(stmts[read]) {
+				checking := checkingRe.MatchString(stmts[read])
+				if checking {
 					checked += stmts[read] + "\n"
 				}
+				traceChecked(stmts[read], checking, derived)
 			}
 			calls := append(append([]source.HelperCall(nil), t.Calls...),
-				newHelperCall(stmts, min(before, len(stmts)), checked, t.Params, argExpressions(f, fn, args)))
+				newHelperCall(stmts, min(before, len(stmts)), checked, derived, t.Params, argExpressions(f, fn, args)))
 			if local {
 				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {
