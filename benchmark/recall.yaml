@@ -673,8 +673,8 @@ cases:
     files:
       - "src/tools/port_forward.ts"
     status: missed
-    cause: entry-not-found
-    why: "the schema is declared apart from the handler, which a switch on the tool name calls from another file"
+    cause: flow-not-followed
+    why: "argv is built with push() and passed to the function that spawns kubectl"
   - advisory: GHSA-hxpf-9xvq-wph8
     repo: Labs64/NetLicensing-MCP
     commit: 8f01239a8016befa31a4e4a90ecb6599763371b8
