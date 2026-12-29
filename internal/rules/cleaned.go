@@ -48,6 +48,13 @@ func cleanedByCallers(f *source.File, t source.Tool, sanitizer *regexp.Regexp) [
 			case taint.find(a.rhs) != "":
 				for _, id := range a.ids {
 					taint.add(id)
+					delete(sanitized, id)
+				}
+			case mentionsAny(a.rhs, sanitized): // built from what was cleaned
+				for _, id := range a.ids {
+					if !taint.has[id] {
+						sanitized[id] = true
+					}
 				}
 			}
 		}
@@ -81,13 +88,14 @@ func mentionsAny(text string, ids map[string]bool) bool {
 var checkingRe = regexp.MustCompile(pathGuardRe.String() + "|" + pathSanitizeRe.String() + "|" + shellQuoteRe.String() + "|" + sqlSanitizerRe.String() + "|" + validationRe.String())
 
 // newHelperCall records one call. checked is the code that ran before it and checks or
-// sanitizes something; Checks keeps the parameters whose argument it is about.
-func newHelperCall(stmts []string, before int, checked string, params []string, args map[string]string) source.HelperCall {
+// sanitizes something, derived the values assigned from it; Checks keeps the parameters whose
+// argument is about either.
+func newHelperCall(stmts []string, before int, checked string, derived map[string]bool, params []string, args map[string]string) source.HelperCall {
 	var about []string
 	for p, arg := range args {
 		touched := checkingRe.MatchString(arg)
 		for _, id := range source.Identifiers(arg) {
-			touched = touched || checked != "" && source.ContainsIdent(checked, id)
+			touched = touched || derived[id] || checked != "" && source.ContainsIdent(checked, id)
 		}
 		if touched {
 			about = append(about, p)
@@ -95,6 +103,22 @@ func newHelperCall(stmts []string, before int, checked string, params []string, 
 	}
 	sort.Strings(about)
 	return source.HelperCall{Stmts: stmts, Before: before, Checks: strings.Join(about, ","), Params: params, Args: args}
+}
+
+// traceChecked records the values that come out of a check or a sanitizer, or out of such a value.
+func traceChecked(stmt string, checking bool, derived map[string]bool) {
+	a, ok := parseAssign(stmt)
+	if !ok {
+		return
+	}
+	for _, id := range source.Identifiers(a.rhs) {
+		checking = checking || derived[id]
+	}
+	if checking {
+		for _, id := range a.ids {
+			derived[id] = true
+		}
+	}
 }
 
 // checksOnTheWay says which arguments callers check or sanitize before a call. Two calls of

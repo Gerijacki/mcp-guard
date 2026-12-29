@@ -26,3 +26,12 @@ def attach_inline(document: str) -> str:
     """Attach a document."""
     stage(os.path.basename(document))
     return "ok"
+
+
+@mcp.tool()
+def attach_below(filename: str) -> str:
+    """Attach a file below the staging root."""
+    filename = os.path.basename(filename)
+    relative = os.path.join("incoming", filename)
+    stage(relative)
+    return "ok"

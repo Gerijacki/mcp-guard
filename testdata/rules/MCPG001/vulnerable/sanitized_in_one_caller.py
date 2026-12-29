@@ -31,3 +31,12 @@ def late_note(subject: str) -> str:
     write_note(subject)
     subject = os.path.basename(subject)
     return subject
+
+
+@mcp.tool()
+def move_note(title: str, folder: str) -> str:
+    """Move a note."""
+    title = os.path.basename(title)
+    target = os.path.join(folder, title)
+    write_note(target)
+    return "ok"
