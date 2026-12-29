@@ -396,6 +396,8 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 		b         strings.Builder
 		depth     int
 		stmtStart = -1
+		callbacks []openCallback
+		resumed   bool // the statement carries on a call after one of its callbacks
 	)
 	flush := func(at int) {
 		if text := strings.TrimSpace(b.String()); text != "" && stmtStart >= 0 {
@@ -403,7 +405,7 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 			out = append(out, Stmt{Text: text, Line: line, EndLine: f.LineAt(at), Indent: stmtStart - f.LineStart(line)})
 		}
 		b.Reset()
-		stmtStart = -1
+		stmtStart, resumed = -1, false
 	}
 	braceBlocks := lang == TypeScript || lang == Go
 	for i := start; i < end; {
@@ -433,6 +435,17 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 				b.WriteByte('{')
 				flush(i)
 				i++
+				if n := len(callbacks); n > 0 {
+					callbacks[n-1].blocks++
+				}
+				continue
+			}
+			if lang == TypeScript && depth > 0 && opensCallbackBody(b.String(), s[i+1:end], resumed) {
+				callbacks = append(callbacks, openCallback{depth: depth})
+				depth = 0
+				b.WriteByte('{')
+				flush(i)
+				i++
 				continue
 			}
 			depth++
@@ -447,8 +460,17 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 				depth--
 			} else if braceBlocks {
 				flush(i)
-				i++
-				continue
+				n := len(callbacks)
+				if n == 0 || callbacks[n-1].blocks > 0 {
+					if n > 0 {
+						callbacks[n-1].blocks--
+					}
+					i++
+					continue
+				}
+				// The end of a callback body: back inside the call that was given it.
+				depth, callbacks = callbacks[n-1].depth, callbacks[:n-1]
+				resumed = true
 			}
 		case '\n':
 			if depth == 0 && (lang != TypeScript || !continuesTernary(s[i+1:end])) {
@@ -471,6 +493,24 @@ func (f *File) StatementsIn(start, end int) []Stmt {
 	}
 	flush(end)
 	return out
+}
+
+// openCallback is a callback body being read statement by statement.
+type openCallback struct {
+	depth  int // brackets open around it
+	blocks int // blocks open inside it
+}
+
+// A statement that is a call, not an assignment: return wrap(..., await retry(...
+var bareCallRe = regexp.MustCompile(`^(?:(?:return|await|void)\s+)*(?:new\s+)?\.?[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$#][\w$]*)*\s*(?:<[^()]*>)?\(`)
+
+// opensCallbackBody reports whether the "{" that follows stmt starts the body of an arrow
+// function given to a bare call. An assigned call is left whole: what its callback does to a
+// value is what the variable gets.
+func opensCallbackBody(stmt, rest string, resumed bool) bool {
+	line, _, _ := strings.Cut(rest, "\n")
+	return strings.TrimSpace(line) == "" && strings.HasSuffix(strings.TrimSpace(stmt), "=>") &&
+		(resumed || bareCallRe.MatchString(strings.TrimSpace(stmt)))
 }
 
 // continuesTernary reports whether the next line carries on a conditional expression:
