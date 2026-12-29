@@ -93,7 +93,7 @@ func (r ssrfRule) CheckTools(f *source.File, tools []source.Tool) []finding.Find
 	var out []finding.Finding
 	for _, t := range tools {
 		t.FixedParams = append(slices.Clip(t.FixedParams), t.FixedHost...)
-		guard, protected := newValueGuard(f, t, guardRe)
+		guard, protected := newValueGuard(f, &t, guardRe)
 		if protected {
 			continue
 		}

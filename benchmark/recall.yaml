@@ -673,8 +673,8 @@ cases:
     files:
       - "src/tools/port_forward.ts"
     status: missed
-    cause: flow-not-followed
-    why: "argv is built with push() and passed to the function that spawns kubectl"
+    cause: entry-not-found
+    why: "the schema is declared apart from the handler, which a switch on the tool name calls from another file"
   - advisory: GHSA-hxpf-9xvq-wph8
     repo: Labs64/NetLicensing-MCP
     commit: 8f01239a8016befa31a4e4a90ecb6599763371b8
@@ -797,9 +797,10 @@ cases:
     summary: "mcp-server-git : Path traversal in git_add allows staging files outside repository boundaries"
     files:
       - "src/git/src/mcp_server_git/server.py"
-    status: missed
-    cause: flow-not-followed
-    why: "a check of repo_path in the handler is taken to cover the other values passed to the helper"
+    status: detected
+    match:
+      file: "src/git/src/mcp_server_git/server.py"
+      tool: "call_tool (via git_add)"
   - advisory: GHSA-8jx2-rhfh-q928
     repo: Coding-Solo/godot-mcp
     commit: 90b907a472e343eb3807a49cb13f82e4c7b12731

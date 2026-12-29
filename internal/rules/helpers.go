@@ -49,6 +49,7 @@ type CrossCall struct {
 	Line        int
 	Annotations map[string]string
 	Guards      []string
+	Calls       []source.HelperCall
 	Origin      *source.File // file that defines the helper
 	Fn          source.Func
 	Params      []string // helper parameters that receive tainted values
@@ -70,7 +71,7 @@ func (c CrossCall) view() source.Tool {
 	}
 	return source.Tool{
 		Name: name, Kind: c.Kind, Line: c.Line, Annotations: c.Annotations,
-		Params: c.Params, LiteralArgv: c.LiteralArgv, FixedHost: c.FixedHost, Helper: c.Fn.Name, Guards: c.Guards, Class: c.Fn.Class,
+		Params: c.Params, LiteralArgv: c.LiteralArgv, FixedHost: c.FixedHost, Helper: c.Fn.Name, Guards: c.Guards, Calls: c.Calls, Class: c.Fn.Class,
 		BodyFrom: c.Fn.BodyFrom, BodyTo: c.Fn.BodyTo, BodyStart: c.Fn.BodyStart, BodyEnd: c.Fn.BodyEnd,
 	}
 }
@@ -301,6 +302,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	}
 	own := "" // the caller's code, built once: it guards every helper it calls
 	builders := urlBuildersOf(f)
+	var stmts []string // the caller's statements, built once like own
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
 		if id := literalArgv(st.Text, f.Language); id != "" {
 			literal[id] = true
@@ -344,8 +346,15 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				own = f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo})
 			}
 			guards := append(append([]string(nil), t.Guards...), own)
+			if stmts == nil {
+				for _, s := range f.ToolStatements(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo}) {
+					stmts = append(stmts, s.Text)
+				}
+			}
+			calls := append(append([]source.HelperCall(nil), t.Calls...),
+				source.HelperCall{Stmts: stmts, Params: t.Params, Args: argExpressions(f, fn, args)})
 			if local {
-				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth}
+				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {
 					continue
 				}
@@ -355,7 +364,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				views = append(views, h.views(view, depth+1)...)
 				continue
 			}
-			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth + 1})
+			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth + 1})
 		}
 		if validated { // values checked here are not followed any further
 			for _, id := range append([]string(nil), taint.order...) {
@@ -388,6 +397,37 @@ func taintedParams(f *source.File, fn source.Func, args []string, taint *taintSe
 		tainted = append(tainted, param)
 	}
 	return tainted
+}
+
+// argExpressions maps each parameter of fn to the argument of the call that reaches it.
+func argExpressions(f *source.File, fn source.Func, args []string) map[string]string {
+	out := map[string]string{}
+	if f.Language == source.TypeScript && len(args) == 1 && strings.HasPrefix(args[0], "{") {
+		// An object argument: any destructured parameter comes from somewhere inside it.
+		for _, p := range fn.Params {
+			out[p] = args[0]
+		}
+		if close := source.MatchClose(args[0], 0, source.TypeScript); close > 0 {
+			for _, seg := range source.SplitArgs(args[0], 1, close, source.TypeScript) {
+				name, value, ok := strings.Cut(seg.Text(args[0]), ":")
+				if !ok {
+					value = name // shorthand
+				}
+				if name = strings.TrimSpace(name); contains(fn.Params, name) {
+					out[name] = value
+				}
+			}
+		}
+		return out
+	}
+	for i, a := range args {
+		if name, val, isKw := strings.Cut(a, "="); isKw && f.Language == source.Python && isPlainIdent(strings.TrimSpace(name)) {
+			out[strings.TrimSpace(name)] = val
+		} else if i < len(fn.Params) {
+			out[fn.Params[i]] = a
+		}
+	}
+	return out
 }
 
 // paramsWhere returns the parameters of fn whose argument in the call satisfies match.

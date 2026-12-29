@@ -56,7 +56,7 @@ Details that keep it precise:
 - Only the path of a write counts: a model that chooses the contents of `writeFile`, `os.WriteFile` or `write_text` does not choose the file.
 - Idioms that reduce a value to a harmless component are sanitizers: `os.path.basename`, `Path(p).name`, `filepath.Base`, `secure_filename`, `filepath.Clean("/" + p)`.
 - A clean reassignment (`path = "/srv/default.txt"`) at the top level of the handler clears the taint.
-- When the tool hands the value to a helper function (same file, or another file when the call is unambiguous), the helper is analyzed with that value tainted and the finding is reported at the real sink (`tool (via helper)`). Checks done in the caller protect the helper.
+- When the tool hands the value to a helper function (same file, or another file when the call is unambiguous), the helper is analyzed with that value tainted and the finding is reported at the real sink (`tool (via helper)`). A check done in the caller protects the parameters that receive the value it checked, or one derived from it, not the rest; a check that names no value from the model protects them all.
 - Your own helpers can be declared in `.mcp-guard.yaml` under `extend:` (see [custom rules](../custom-rules.md)).
 
 ## Not reported
