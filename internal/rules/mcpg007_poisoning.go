@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
 	"github.com/Gerijacki/mcp-guard/internal/source"
@@ -115,13 +116,25 @@ func (r poisoningRule) Check(f *source.File) []finding.Finding {
 			} else if d == "" {
 				out = append(out, newFinding(r.Meta(), f, t.Line, finding.Info, t.Name,
 					fmt.Sprintf("%s %q has no description; the model has to guess what it does and when to call it.", t.Noun(), t.Name)))
-			} else if len(strings.Fields(d)) < 2 {
+			} else if len(strings.Fields(d)) < 2 && !sentenceWithoutSpaces(d) {
 				out = append(out, newFinding(r.Meta(), f, line, finding.Low, t.Name,
 					fmt.Sprintf("%s %q has a one-word description (%q); ambiguous tools are easier to misuse.", t.Noun(), t.Name, d)))
 			}
 		}
 	}
 	return out
+}
+
+// sentenceWithoutSpaces reports whether d holds several words in a script that does not put
+// spaces between them: Chinese, Japanese or Thai.
+func sentenceWithoutSpaces(d string) bool {
+	n := 0
+	for _, c := range d {
+		if unicode.In(c, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai) {
+			n++
+		}
+	}
+	return n >= 5 // fewer are a word or two: "登录" is "log in"
 }
 
 // invisibleChars describes zero-width, bidi-control and Unicode tag characters in s.
