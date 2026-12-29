@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -30,8 +31,22 @@ var skipDirs = map[string]bool{
 	".git": true, ".hg": true, ".svn": true, "node_modules": true, "vendor": true,
 	".venv": true, "venv": true, "__pycache__": true, ".mypy_cache": true, ".pytest_cache": true,
 	".ruff_cache": true, ".tox": true, "site-packages": true, "dist": true, "build": true,
-	".next": true, ".nuxt": true, ".turbo": true, ".cache": true, "coverage": true, "target": true,
+	".next": true, ".nuxt": true, ".turbo": true, ".cache": true, "target": true,
 	".terraform": true, ".idea": true,
+}
+
+// coverageOutput are the entries that tell a "coverage" folder written by a test runner
+// (Istanbul, c8, lcov, Cobertura, coverage.py) from source code of that name.
+var coverageOutput = []string{
+	"lcov.info", "lcov-report", "coverage-final.json", "coverage-summary.json", "clover.xml",
+	"cobertura-coverage.xml", "coverage.xml", "prettify.js", "coverage_html.js", ".resultset.json",
+}
+
+func isCoverageReport(dir string) bool {
+	return slices.ContainsFunc(coverageOutput, func(name string) bool {
+		_, err := os.Lstat(filepath.Join(dir, name))
+		return err == nil
+	})
 }
 
 // skipFiles are lockfiles and other generated files that only produce noise.
@@ -559,7 +574,8 @@ func walk(root string, info fs.FileInfo, opts Options, emit func(string), unread
 		rel, _ := filepath.Rel(root, p)
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			skipped := !opts.Published && (skipDirs[d.Name()] || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())]))
+			skipped := !opts.Published && (skipDirs[d.Name()] || (!opts.IncludeTests && testDirs[strings.ToLower(d.Name())]) ||
+				(d.Name() == "coverage" && isCoverageReport(p)))
 			if p != root && (skipped || matchAny(opts.Ignore, rel)) {
 				return filepath.SkipDir
 			}

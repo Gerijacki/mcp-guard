@@ -116,6 +116,7 @@ Findings are matched by fingerprint (rule, file, tool, snippet, message; not the
 - **Languages:** Python (`.py`), TypeScript/JavaScript (`.ts .tsx .mts .cts .js .jsx .mjs .cjs`), Go (`.go`), JSON/JSONC (MCP client configs and any other JSON), YAML, TOML and `.env` files (secrets).
 - **Always skipped:**
   - directories: `.git`, `node_modules`, `vendor`, virtualenvs, `dist`, `build`, caches…
+  - `coverage` folders that hold a test coverage report (`lcov.info`, Istanbul or Cobertura output…); source code in a folder of that name is scanned
   - lockfiles, `*.min.js`, `*.d.ts`
   - binary files and files over 1 MiB
 - **Skipped unless `--include-tests`:**
