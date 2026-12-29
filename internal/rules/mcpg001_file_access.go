@@ -151,6 +151,10 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 	if r.ext.sanitizers != nil {
 		cleanRe = r.ext.withSanitizers(pathCleanRe)
 	}
+	confiners := newPathConfiners(f, guardRe)
+	propagates := func(id, rhs string, taint *taintSet) bool {
+		return pathPropagates(id, rhs, taint) && taint.find(confiners.mask(rhs)) != ""
+	}
 	var out []finding.Finding
 	for _, t := range tools {
 		guard, protected := newValueGuard(f, t, guardRe)
@@ -160,7 +164,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 		normalized := mentions(f, pathNormalizeRe, t) || (f.Language == source.TypeScript && mentions(f, tsJoinRe, t))
 		guarded := false
 		browser := browserPaths{lang: f.Language, options: map[string]string{}}
-		walkTaintWith(f, t, cleanRe, pathPropagates, func(st source.Stmt, taint *taintSet) {
+		walkTaintWith(f, t, cleanRe, propagates, func(st source.Stmt, taint *taintSet) {
 			if guarded {
 				return
 			}
@@ -190,7 +194,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 			if (!isWrite && !isRead) || sanitizeRe.MatchString(st.Text) || guard.covers(st.Text) {
 				return
 			}
-			p := taint.find(withoutContents(st.Text, f.Language, reads))
+			p := taint.find(withoutContents(confiners.mask(st.Text), f.Language, reads))
 			if library != "" {
 				p = taint.find(library)
 			}

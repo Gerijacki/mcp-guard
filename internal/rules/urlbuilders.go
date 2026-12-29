@@ -39,17 +39,26 @@ func urlBuildersOf(f *source.File) *urlBuilders {
 
 // mask replaces the calls to URL builders in expr with a literal URL.
 func (b *urlBuilders) mask(expr string) string {
-	if len(b.funcs) == 0 || !strings.Contains(expr, "(") {
+	if len(b.funcs) == 0 {
+		return expr
+	}
+	return maskCalls(b.f, expr, fixedURL, b.isBuilder)
+}
+
+// maskCalls replaces with literal the calls in expr, on this or self or bare, to the functions
+// that match accepts.
+func maskCalls(f *source.File, expr, literal string, match func(name string) bool) string {
+	if !strings.Contains(expr, "(") {
 		return expr
 	}
 	var out strings.Builder
 	done := 0
 	for _, m := range callMatches(callRe, expr) {
 		start, name, open := m[2], expr[m[2]:m[3]], m[1]-1
-		if start < done || !b.isBuilder(name) {
+		if start < done || !match(name) {
 			continue
 		}
-		end := source.MatchClose(expr, open, b.f.Language)
+		end := source.MatchClose(expr, open, f.Language)
 		if end < 0 {
 			continue
 		}
@@ -59,7 +68,7 @@ func (b *urlBuilders) mask(expr string) string {
 			}
 		}
 		out.WriteString(expr[done:start])
-		out.WriteString(fixedURL)
+		out.WriteString(literal)
 		done = end + 1
 	}
 	out.WriteString(expr[done:])

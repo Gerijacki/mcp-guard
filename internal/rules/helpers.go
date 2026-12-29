@@ -105,6 +105,11 @@ func localFuncs(f *source.File) map[string]source.Func {
 	for name := range ambiguous {
 		delete(funcs, name) // two functions with one name: do not guess which one is called
 	}
+	for name, fn := range funcs {
+		if name == fn.Name && fn.Class != "" && ImportsName(f, name) {
+			delete(funcs, name) // a bare call to an imported name is not this method
+		}
+	}
 	return funcs
 }
 
@@ -313,21 +318,21 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			n, p := methodCalls(f, st.Text, t.Class)
 			names, parens = append(names, n...), append(parens, p...)
 		}
+		froms := make([]*source.File, len(names)) // where each name is resolved from
+		for i := range froms {
+			froms[i] = f
+		}
+		n, p, from := h.factoryCalls(st.Text, t.Class)
+		names, parens, froms = append(names, n...), append(parens, p...), append(froms, from...)
 		for i, name := range names {
 			if target, ok := wrapperAliases(f)[name]; ok {
 				name = target
 			}
-			fn, local := h.funcs[name]
-			var origin *source.File
-			if !local {
-				if h.resolve == nil {
-					continue
-				}
-				var ok bool
-				if origin, fn, ok = h.resolve(f, name); !ok {
-					continue
-				}
+			origin, fn, ok := h.lookup(froms[i], name)
+			if !ok {
+				continue
 			}
+			local := origin == nil
 			args := callArgs(st.Text, parens[i], f.Language)
 			tainted := taintedParams(f, fn, args, taint, validated)
 			if len(tainted) == 0 {
