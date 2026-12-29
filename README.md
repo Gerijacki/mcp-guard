@@ -52,7 +52,7 @@ Measured in CI on published vulnerabilities of MCP servers and on pinned public 
 <!-- detection:start -->
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 25 of 64 (39%) |
+| Vulnerabilities from published advisories | 26 of 64 (41%) |
 | The same, on repositories never used to tune the rules | 4 of 29 (14%) |
 | Real findings among those reported on 23 pinned repositories | 64 of 64 (100%) |
 <!-- detection:end -->

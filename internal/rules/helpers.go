@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
@@ -49,6 +50,7 @@ type CrossCall struct {
 	Line        int
 	Annotations map[string]string
 	Guards      []string
+	OpenArgv    map[string]string
 	Calls       []source.HelperCall
 	Origin      *source.File // file that defines the helper
 	Fn          source.Func
@@ -60,7 +62,7 @@ type CrossCall struct {
 }
 
 func (c CrossCall) key() string {
-	return c.Origin.Path + "|" + c.Fn.Name + "@" + strconv.Itoa(c.Fn.BodyFrom) + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",")
+	return c.Origin.Path + "|" + c.Fn.Name + "@" + strconv.Itoa(c.Fn.BodyFrom) + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",") + "|" + fmt.Sprint(c.OpenArgv) // fmt prints a map in key order
 }
 
 // view turns the call into a synthetic tool whose body is the helper's.
@@ -71,7 +73,7 @@ func (c CrossCall) view() source.Tool {
 	}
 	return source.Tool{
 		Name: name, Kind: c.Kind, Line: c.Line, Annotations: c.Annotations,
-		Params: c.Params, LiteralArgv: c.LiteralArgv, FixedHost: c.FixedHost, Helper: c.Fn.Name, Guards: c.Guards, Calls: c.Calls, Class: c.Fn.Class,
+		Params: c.Params, LiteralArgv: c.LiteralArgv, FixedHost: c.FixedHost, OpenArgv: c.OpenArgv, Helper: c.Fn.Name, Guards: c.Guards, Calls: c.Calls, Class: c.Fn.Class,
 		BodyFrom: c.Fn.BodyFrom, BodyTo: c.Fn.BodyTo, BodyStart: c.Fn.BodyStart, BodyEnd: c.Fn.BodyEnd,
 	}
 }
@@ -303,6 +305,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	own := "" // the caller's code, built once: it guards every helper it calls
 	builders := urlBuildersOf(f)
 	var stmts []string // the caller's statements, built once like own
+	lists := newArgLists(t)
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
 		if id := literalArgv(st.Text, f.Language); id != "" {
 			literal[id] = true
@@ -311,6 +314,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			fixed[a.ids[0]] = hasFixedHost(builders.mask(a.rhs), taint)
 		}
 		validated := validationRe.MatchString(st.Text)
+		lists.record(st.Text, f.Language)
 		var names []string
 		var parens []int
 		for _, m := range callMatches(re, st.Text) {
@@ -341,6 +345,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				continue
 			}
 			argv := paramsWhere(fn, args, func(a string) bool { return literal[a] || hasLiteralHead(a, f.Language) })
+			open := lists.open(fn, args, taint, f.Language)
 			hosts := paramsWhere(fn, args, func(a string) bool { return fixed[a] || hasFixedHost(builders.mask(a), taint) })
 			if own == "" {
 				own = f.CodeText(source.Tool{BodyFrom: t.BodyFrom, BodyTo: t.BodyTo})
@@ -354,7 +359,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			calls := append(append([]source.HelperCall(nil), t.Calls...),
 				source.HelperCall{Stmts: stmts, Params: t.Params, Args: argExpressions(f, fn, args)})
 			if local {
-				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth}
+				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {
 					continue
 				}
@@ -364,7 +369,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				views = append(views, h.views(view, depth+1)...)
 				continue
 			}
-			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, Helper: t.Helper, Depth: depth + 1})
+			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth + 1})
 		}
 		if validated { // values checked here are not followed any further
 			for _, id := range append([]string(nil), taint.order...) {
