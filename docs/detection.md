@@ -38,9 +38,9 @@ Dev set: 21 of 35 (60%). Held out: 4 of 29 (14%).
 
 | Cause | Meaning | Cases |
 |---|---|---|
+| `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 5 |
 | `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 4 |
-| `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 4 |
-| `entry-not-found` | the tool or handler that receives the input is not recognised | 3 |
+| `entry-not-found` | the tool or handler that receives the input is not recognised | 2 |
 | `sink-not-modelled` | the dangerous operation is one no rule knows | 2 |
 | `not-exploitable` | the input cannot carry an attack at this commit | 1 |
 
@@ -109,5 +109,5 @@ Held-out misses are not listed: nobody reads them, so that they stay a fair test
 | [GHSA-8qf9-62x2-82pp](https://github.com/advisories/GHSA-8qf9-62x2-82pp) | ChromeDevTools/chrome-devtools-mcp | MCPG001 | `flawed-guard` |
 | [GHSA-pqh8-p93p-2rx7](https://github.com/advisories/GHSA-pqh8-p93p-2rx7) | dynatrace-oss/dynatrace-mcp | MCPG005 | `sink-not-modelled` |
 | [GHSA-45gf-fjxp-cjpq](https://github.com/advisories/GHSA-45gf-fjxp-cjpq) | pipeboard-co/meta-ads-mcp | MCPG009 | `flow-not-followed` |
-| [GHSA-wmg3-h8mf-wgvr](https://github.com/advisories/GHSA-wmg3-h8mf-wgvr) | Flux159/mcp-server-kubernetes | MCPG012 | `entry-not-found` |
+| [GHSA-wmg3-h8mf-wgvr](https://github.com/advisories/GHSA-wmg3-h8mf-wgvr) | Flux159/mcp-server-kubernetes | MCPG012 | `flow-not-followed` |
 | [GHSA-hxpf-9xvq-wph8](https://github.com/advisories/GHSA-hxpf-9xvq-wph8) | Labs64/NetLicensing-MCP | MCPG001 | `sink-not-modelled` |
