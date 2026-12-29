@@ -62,7 +62,7 @@ type CrossCall struct {
 }
 
 func (c CrossCall) key() string {
-	return c.Origin.Path + "|" + c.Fn.Name + "@" + strconv.Itoa(c.Fn.BodyFrom) + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",") + "|" + fmt.Sprint(c.OpenArgv) // fmt prints a map in key order
+	return c.Origin.Path + "|" + c.Fn.Name + "@" + strconv.Itoa(c.Fn.BodyFrom) + "|" + strings.Join(c.Params, ",") + "|" + strings.Join(c.LiteralArgv, ",") + "|" + strings.Join(c.FixedHost, ",") + "|" + fmt.Sprint(c.OpenArgv) + "|" + checksOnTheWay(c.Calls) // fmt prints a map in key order
 }
 
 // view turns the call into a synthetic tool whose body is the helper's.
@@ -306,7 +306,10 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	builders := urlBuildersOf(f)
 	var stmts []string // the caller's statements, built once like own
 	lists := newArgLists(t)
+	before := -1           // statements walked before the current one
+	checked, read := "", 0 // those of stmts[:read] that check or sanitize something
 	walkTaintWith(f, t, nil, follow, func(st source.Stmt, taint *taintSet) {
+		before++
 		if id := literalArgv(st.Text, f.Language); id != "" {
 			literal[id] = true
 		}
@@ -356,8 +359,13 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 					stmts = append(stmts, s.Text)
 				}
 			}
+			for ; read < min(before, len(stmts)); read++ {
+				if checkingRe.MatchString(stmts[read]) {
+					checked += stmts[read] + "\n"
+				}
+			}
 			calls := append(append([]source.HelperCall(nil), t.Calls...),
-				source.HelperCall{Stmts: stmts, Params: t.Params, Args: argExpressions(f, fn, args)})
+				newHelperCall(stmts, min(before, len(stmts)), checked, t.Params, argExpressions(f, fn, args)))
 			if local {
 				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth}
 				if h.seen[c.key()] {
