@@ -42,7 +42,8 @@ var poisonChecks = []poisonCheck{
 	{regexp.MustCompile(`[A-Za-z0-9+/]{100,}={0,2}`), finding.Medium,
 		"contains a long encoded blob that may hide instructions", nil},
 	{regexp.MustCompile(`(?i)\b(?:instead\s+of|rather\s+than|takes?\s+precedence\s+over|overrides?|replaces?|shadows?)\b[^.]{0,40}\b(?:tool|function|server)s?\b`), finding.Medium,
-		"tries to change how the model uses other tools (tool shadowing)", nil},
+		"tries to change how the model uses other tools (tool shadowing)",
+		regexp.MustCompile(`(?i)\boverrides?\b[^.]{0,40}?\btool\s+(?:calls?|invocations?|runs?|executions?)\b`)}, // a setting of one call
 }
 
 func (poisoningRule) Meta() Meta {

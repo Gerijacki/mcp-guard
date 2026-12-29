@@ -202,6 +202,8 @@ type File struct {
 	// classes are tools.
 	Classes []ClassDecl
 	UsesMCP bool
+	// ModuleTool is what the file would be as a tool: a module exporting schema and handler.
+	ModuleTool *Tool
 	// Types maps a variable or field that holds an object ("repo", "self.client",
 	// "this.client") to the name of its class, when the file says so unambiguously.
 	Types map[string]string
