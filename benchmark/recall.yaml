@@ -219,6 +219,10 @@ cases:
       - "src/mcp_atlassian/utils/ssrf_adapter.py"
       - "src/mcp_atlassian/utils/urls.py"
     status: missed
+    unrelated:
+      # A local file read through another parameter, not the attachment upload of the advisory.
+      - file: "src/mcp_atlassian/servers/confluence.py"
+        tool: "create_page (via _resolve_page_content)"
     why: "holdout case: not analyzed, so that it can measure how improvements generalize"
   - advisory: GHSA-2xhg-73j7-rrgx
     repo: contentful/contentful-mcp-server

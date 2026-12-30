@@ -101,6 +101,9 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 				if boundValueRe.MatchString(e) {
 					continue // --since=<value> cannot be read as another option
 				}
+				if valueFlags[prog][strings.Trim(strings.TrimSpace(elems[i-1]), "\"'")] {
+					continue // docker build -t <value>: the flag takes it, whatever it starts with
+				}
 				if p := taint.find(e); p != "" && !validated[p] && !strings.HasPrefix(e, "...") {
 					out = append(out, newFinding(r.Meta(), f, st.Line, finding.High, t.Name, fmt.Sprintf(
 						"%s %q passes model-controlled %q as an argument of %s without \"--\", so a value starting with \"-\" is parsed as an option (argument injection).",
@@ -111,6 +114,12 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 		})
 	}
 	return out
+}
+
+// valueFlags lists, per program, options that always take the next argument as their value.
+// Only unambiguous ones belong here: a flag that may stand alone would hide an injection.
+var valueFlags = map[string]map[string]bool{
+	"docker": {"-t": true, "--tag": true, "--platform": true},
 }
 
 // argvElements returns the program followed by its arguments for the process call at loc.
