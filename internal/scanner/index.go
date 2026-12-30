@@ -17,7 +17,12 @@ import (
 // module for Python and TypeScript, the same directory for Go packages).
 type index struct {
 	byName map[string][]entry
-	goPath map[string]string // directory -> Go import path
+	goPath map[string]string       // directory -> Go import path
+	byStem map[string]*source.File // TypeScript files by import path
+	// What each file imports, read while the index is built: resolve runs for several files at
+	// once and must not write to any of them.
+	modules map[*source.File]map[string]module
+	named   map[*source.File]map[string]string
 }
 
 type entry struct {
@@ -26,11 +31,16 @@ type entry struct {
 }
 
 func buildIndex(files []*source.File) *index {
-	ix := &index{byName: map[string][]entry{}, goPath: goImportPaths(files)}
+	ix := &index{byName: map[string][]entry{}, goPath: goImportPaths(files), byStem: map[string]*source.File{},
+		modules: map[*source.File]map[string]module{}, named: map[*source.File]map[string]string{}}
 	for _, f := range files {
 		if !f.Language.IsCode() {
 			continue
 		}
+		if f.Language == source.TypeScript {
+			ix.byStem[stem(f)] = f
+		}
+		ix.modules[f], ix.named[f] = modules(f), namedImports(f)
 		handlers := map[[2]int]bool{}
 		for _, t := range f.Tools {
 			handlers[[2]int{t.BodyFrom, t.BodyTo}] = true
@@ -52,6 +62,9 @@ func key(lang source.Language, name string) string { return string(lang) + "|" +
 
 // resolve implements rules.Resolver.
 func (ix *index) resolve(from *source.File, name string) (*source.File, source.Func, bool) {
+	if receiver, member, ok := strings.Cut(name, rules.MemberSeparator); ok {
+		return ix.resolveMember(from, receiver, member)
+	}
 	defs := ix.byName[key(from.Language, name)]
 	if len(defs) > 1 && !strings.Contains(name, ".") && rules.ImportsName(from, name) {
 		defs = functionsOnly(defs)
@@ -60,11 +73,11 @@ func (ix *index) resolve(from *source.File, name string) (*source.File, source.F
 		return ix.resolveAlias(from, name)
 	}
 	if len(defs) != 1 || defs[0].f == from {
-		return nil, source.Func{}, false
+		return ix.resolveImported(from, name)
 	}
 	e := defs[0]
 	if !ix.related(from, e.f) && !importsClass(from, name) {
-		return nil, source.Func{}, false
+		return ix.resolveImported(from, name)
 	}
 	return e.f, e.fn, true
 }
