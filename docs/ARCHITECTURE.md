@@ -63,7 +63,7 @@ type Tool struct {
 | mark3labs/mcp-go | `mcp.NewTool(...)` with `WithDescription`/`WithString`/`With*HintAnnotation`, `s.AddTool(tool, handler)`, `AddPrompt`, `AddResource` with inline or named handlers |
 | Official Go SDK | `mcp.AddTool(server, &mcp.Tool{Name, Description}, handler)` |
 
-Handlers referenced by name are resolved within the same file. `Params` excludes framework-injected values (`ctx: Context`, `context.Context`). Registrations are located in the *skeleton* of the file (comments and string contents blanked), so example code inside docstrings or template strings is not mistaken for a tool.
+Handlers referenced by name are resolved within the same file. A Python project registry counts when one call gives a `name`, an `input_schema` and a `handler` that names a single function of the file. `Params` excludes framework-injected values (`ctx: Context`, `context.Context`). Registrations are located in the *skeleton* of the file (comments and string contents blanked), so example code inside docstrings or template strings is not mistaken for a tool.
 
 ## Taint-lite
 

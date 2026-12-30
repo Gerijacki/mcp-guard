@@ -215,6 +215,8 @@ func extractPython(f *source.File) []source.Tool {
 		tools = append(tools, t)
 	}
 
+	tools = pyRegisteredHandlers(f, tools)
+
 	// Metadata-only tool definitions (low-level Server.list_tools style).
 	for _, m := range pyToolCtorRe.FindAllStringIndex(k, -1) {
 		open := m[1] - 1

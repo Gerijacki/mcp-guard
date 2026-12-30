@@ -155,9 +155,10 @@ cases:
     summary: "Code Graph RAG: MCP paginated read_file path traversal / arbitrary file read"
     files:
       - "codebase_rag/mcp/tools.py"
-    status: missed
-    cause: entry-not-found
-    why: "tools are registered through the project's own registry, not an SDK API"
+    status: detected
+    match:
+      file: "codebase_rag/mcp/tools.py"
+      tool: "read_file"
   - advisory: GHSA-r57g-mc79-8hj2
     repo: djust-org/djust
     commit: ce5b5151eb10658bf304468a31e6c6d338153258
