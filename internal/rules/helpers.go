@@ -299,8 +299,9 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		fixed[p] = true
 	}
 	// A link returned by an API is not the model's value, so it is not followed into helpers.
-	follow := func(_, rhs string, _ *taintSet) bool {
-		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t)
+	follow := func(_, rhs string, taint *taintSet) bool {
+		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t) &&
+			!h.buildsValidated(rhs, taint)
 	}
 	own := "" // the caller's code, built once: it guards every helper it calls
 	builders := urlBuildersOf(f)
@@ -317,7 +318,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		if a, ok := parseAssign(st.Text); ok && len(a.ids) == 1 {
 			fixed[a.ids[0]] = hasFixedHost(builders.mask(a.rhs), taint)
 		}
-		validated := validationRe.MatchString(st.Text)
+		unread := st.Text // the statement without the names of the helpers that can be read
 		lists.record(st.Text, f.Language)
 		var names []string
 		var parens []int
@@ -335,6 +336,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		n, p, from := h.factoryCalls(st.Text, t.Class)
 		names, parens, froms = append(names, n...), append(parens, p...), append(froms, from...)
 		for i, name := range names {
+			written := name
 			if target, ok := wrapperAliases(f)[name]; ok {
 				name = target
 			}
@@ -344,6 +346,13 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			}
 			local := origin == nil
 			args := callArgs(st.Text, parens[i], f.Language)
+			// validate_branch may be the function that runs git: the name of a function that
+			// does something itself proves nothing. One that only checks keeps its word.
+			call := st.Text
+			if h.operates(froms[i], fn, origin, maxHelperDepth) {
+				call, unread = withoutCall(call, written), withoutCall(unread, written)
+			}
+			validated := validationRe.MatchString(call)
 			tainted := taintedParams(f, fn, args, taint, validated)
 			if len(tainted) == 0 {
 				continue
@@ -382,7 +391,7 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 			}
 			h.cross = append(h.cross, CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: origin, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth + 1})
 		}
-		if validated { // values checked here are not followed any further
+		if validationRe.MatchString(unread) { // values checked here are not followed any further
 			for _, id := range append([]string(nil), taint.order...) {
 				if taint.has[id] && source.ContainsIdent(st.Text, id) {
 					taint.check(st.Text, id)
@@ -391,6 +400,85 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 		}
 	})
 	return views
+}
+
+// operationRe matches code that does something with its input rather than only looking at it:
+// runs a program, touches files, sends a request or a query.
+var operationRe = regexp.MustCompile(`\b(?:execSync|execFileSync|execFile|spawn|spawnSync|readFileSync|writeFileSync|readFile|writeFile|unlinkSync|unlink|rmSync|urlopen|fetch)\s*\(|(?:^|[^.\w])exec\s*\(|\bchild_process\b|\bsubprocess\.|\bos\.(?:system|popen|remove|unlink|ReadFile|WriteFile|Open|Create|Remove|RemoveAll)\b|\bexec\.Command|\bopen\s*\(|\b(?:requests|httpx|axios|shutil)\.|\.(?:execute|query)\s*\(`)
+
+// funcCode is the code of fn without comments. f may be a file other than the one being
+// checked, and checked at the same time: its content is read, never its caches.
+func funcCode(f *source.File, fn source.Func) string {
+	from, to := max(0, fn.BodyFrom), min(len(f.Content), fn.BodyTo)
+	if from >= to {
+		return ""
+	}
+	return source.MaskComments(f.Content[from:to], f.Language)
+}
+
+// validatedRe matches handing a value to a function that validates it: validateMode(mode).
+var validatedRe = regexp.MustCompile(`(?i)\w*(?:valid|assert)\w*\s*\(\s*([A-Za-z_$][\w$]*)\s*[,)]`)
+
+// wholeCallRe matches an expression that is one call: statePath(mode).
+var wholeCallRe = regexp.MustCompile(`^(?:await\s+)?(?:(?:self|cls|this)\.)?([A-Za-z_$][\w$]*)(\()[\s\S]*\)$`)
+
+// buildsValidated reports whether rhs calls a function that does nothing but build a value,
+// and validates every model-controlled argument on the way: what it returns is clean.
+func (h *helperState) buildsValidated(rhs string, taint *taintSet) bool {
+	rhs = strings.TrimSpace(rhs)
+	m := wholeCallRe.FindStringSubmatchIndex(rhs)
+	if m == nil {
+		return false
+	}
+	origin, fn, ok := h.lookup(h.file, rhs[m[2]:m[3]])
+	if !ok || h.operates(h.file, fn, origin, maxHelperDepth) {
+		return false
+	}
+	tainted := taintedParams(h.file, fn, callArgs(rhs, m[4], h.file.Language), taint, false)
+	if origin == nil {
+		origin = h.file
+	}
+	checked := map[string]bool{}
+	for _, v := range validatedRe.FindAllStringSubmatch(funcCode(origin, fn), -1) {
+		checked[v[1]] = true
+	}
+	for _, p := range tainted {
+		if !checked[p] {
+			return false
+		}
+	}
+	return len(tainted) > 0
+}
+
+// operates reports whether fn, or a function it calls, does something with what it is given.
+func (h *helperState) operates(f *source.File, fn source.Func, origin *source.File, depth int) bool {
+	if origin != nil {
+		f = origin
+	}
+	body := funcCode(f, fn)
+	if operationRe.MatchString(body) {
+		return true
+	}
+	if depth <= 0 {
+		return false
+	}
+	re := callRe
+	if f.Language == source.Go {
+		re = goCallRe
+	}
+	for _, m := range callMatches(re, body) {
+		if from, callee, ok := h.lookup(f, body[m[2]:m[3]]); ok && callee.BodyFrom != fn.BodyFrom {
+			if h.operates(f, callee, from, depth-1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withoutCall blanks the name of every call to name in stmt.
+func withoutCall(stmt, name string) string {
+	return strings.ReplaceAll(stmt, name+"(", "_(")
 }
 
 // taintedParams maps the call arguments to fn's parameters and returns those that receive a

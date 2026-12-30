@@ -19,7 +19,10 @@ import (
 var wantCounts = map[string]int{
 	"MCPG001/vulnerable/derived_in_one_caller.py":   1,
 	"MCPG001/vulnerable/prose_is_not_a_check.py":    3,
+	"MCPG001/vulnerable/validates_another_value.ts": 1,
 	"MCPG005/vulnerable/get_is_not_a_check.py":      1,
+	"MCPG004/vulnerable/named_like_a_check.py":      1,
+	"MCPG004/vulnerable/named_like_a_check.ts":      1,
 	"MCPG010/vulnerable/loop_is_not_a_check.py":     1,
 	"MCPG001/vulnerable/sanitized_in_one_caller.py": 1,
 	"MCPG001/vulnerable/checked_other_value.py":     2,
