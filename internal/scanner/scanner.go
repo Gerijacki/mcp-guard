@@ -394,7 +394,7 @@ func (res *Result) account(f *source.File, o outcome) {
 
 // checkCross runs phase 3: helpers reached from other files, in rounds of increasing depth.
 func (res *Result) checkCross(active []rules.Rule, opts Options, pending []rules.CrossCall, resolve rules.Resolver) {
-	doneBy := map[*source.File]map[string]bool{} // per defining file: each is used by one goroutine at a time
+	doneBy := map[*source.File]map[string]int{} // per defining file: each is used by one goroutine at a time
 	for round := 0; round < 3 && len(pending) > 0; round++ {
 		rules.SortCalls(pending)
 		groups := map[*source.File][]rules.CrossCall{}
@@ -403,7 +403,7 @@ func (res *Result) checkCross(active []rules.Rule, opts Options, pending []rules
 			if _, ok := groups[c.Origin]; !ok {
 				order = append(order, c.Origin)
 				if doneBy[c.Origin] == nil {
-					doneBy[c.Origin] = map[string]bool{}
+					doneBy[c.Origin] = map[string]int{}
 				}
 			}
 			groups[c.Origin] = append(groups[c.Origin], c)
@@ -531,7 +531,7 @@ func runSafe(f *source.File, active []rules.Rule, opts Options, resolve rules.Re
 }
 
 // crossSafe analyzes the helpers of g reached from other files (see rules.CheckCross).
-func crossSafe(g *source.File, active []rules.Rule, calls []rules.CrossCall, resolve rules.Resolver, done map[string]bool, opts Options) ([]finding.Finding, []rules.CrossCall, string) {
+func crossSafe(g *source.File, active []rules.Rule, calls []rules.CrossCall, resolve rules.Resolver, done map[string]int, opts Options) ([]finding.Finding, []rules.CrossCall, string) {
 	var more []rules.CrossCall
 	o := guarded(opts.FileTimeout, func() outcome {
 		fs, next := rules.CheckCross(active, g, calls, resolve, done)
