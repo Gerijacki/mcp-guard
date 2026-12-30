@@ -6,8 +6,8 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 28 of 64 (44%) |
-| The same, on repositories never used to tune the rules | 4 of 29 (14%) |
+| Vulnerabilities from published advisories | 29 of 64 (45%) |
+| The same, on repositories never used to tune the rules | 5 of 29 (17%) |
 | Real findings among those reported on 23 pinned repositories | 65 of 65 (100%) |
 
 ## How to read these numbers
@@ -22,17 +22,17 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 |---|---|
 | go | 3 of 9 (33%) |
 | python | 8 of 16 (50%) |
-| typescript | 17 of 39 (44%) |
+| typescript | 18 of 39 (46%) |
 
 | Rule | Detected |
 |---|---|
-| MCPG001 | 9 of 21 (43%) |
+| MCPG001 | 10 of 21 (48%) |
 | MCPG004 | 12 of 29 (41%) |
 | MCPG005 | 1 of 4 (25%) |
 | MCPG009 | 5 of 8 (62%) |
 | MCPG012 | 1 of 2 (50%) |
 
-Dev set: 24 of 35 (69%). Held out: 4 of 29 (14%).
+Dev set: 24 of 35 (69%). Held out: 5 of 29 (17%).
 
 ## Why advisories are missed (dev set)
 
@@ -85,6 +85,7 @@ Rules without a labelled finding on these repositories are not listed.
 | [GHSA-wx4p-jr66-jfp9](https://github.com/advisories/GHSA-wx4p-jr66-jfp9) | Nor2-io/heim-mcp | MCPG004 |
 | [GHSA-xqv9-qr76-hfq2](https://github.com/advisories/GHSA-xqv9-qr76-hfq2) | elgentos/magento2-dev-mcp | MCPG004 |
 | [GHSA-prmx-7v35-7q82](https://github.com/advisories/GHSA-prmx-7v35-7q82) | priyankark/a11y-mcp | MCPG009 |
+| [GHSA-3p2m-h2v6-g9mx](https://github.com/advisories/GHSA-3p2m-h2v6-g9mx) | mobile-next/mobile-mcp | MCPG001 |
 | [GHSA-3xm7-qw7j-qc8v](https://github.com/advisories/GHSA-3xm7-qw7j-qc8v) | ondata/ckan-mcp-server | MCPG009 |
 | [GHSA-vjqx-cfc4-9h6v](https://github.com/advisories/GHSA-vjqx-cfc4-9h6v) | modelcontextprotocol/servers | MCPG001 |
 | [GHSA-8jx2-rhfh-q928](https://github.com/advisories/GHSA-8jx2-rhfh-q928) | Coding-Solo/godot-mcp | MCPG004 |

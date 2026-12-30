@@ -780,8 +780,10 @@ cases:
     files:
       - "src/server.ts"
       - "src/utils.ts"
-    status: missed
-    why: "holdout case: not analyzed, so that it can measure how improvements generalize"
+    status: detected
+    match:
+      file: "src/server.ts"
+      tool: "mobile_save_screenshot"
   - advisory: GHSA-3xm7-qw7j-qc8v
     # The advisory links a commit of an unrelated repository (kysely-org/kysely), so the
     # case points at the commit of the advisory's own repository that fixed it.

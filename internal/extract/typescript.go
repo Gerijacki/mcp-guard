@@ -38,6 +38,8 @@ func extractTypeScript(f *source.File) []source.Tool {
 
 	registrations := tsToolRe.FindAllStringSubmatchIndex(f.Skeleton(), -1)
 	registrations = append(registrations, tsAgentToolCalls(f)...)
+	wrapped, descriptionAt := tsWrapperCalls(f)
+	registrations = append(registrations, wrapped...)
 	for _, m := range registrations {
 		kind := ""
 		switch s[m[2]:m[3]] {
@@ -70,9 +72,13 @@ func extractTypeScript(f *source.File) []source.Tool {
 		last := args[len(args)-1]
 		mid := s[args[0].End:last.Start]
 		midStart := args[0].End
+		at := 1
+		if i, ok := descriptionAt[m[0]]; ok && i < len(args) {
+			at = i
+		}
 		if len(args) >= 3 && kind != "resource" { // a resource's second argument is its URI, not a description
-			if d, end, ok := source.ParseStringLiteral(s, args[1].Start, source.TypeScript); ok && source.SkipSpace(s, end) >= args[1].End {
-				t.Description, t.DescriptionLine = d, f.LineAt(source.SkipSpace(s, args[1].Start))
+			if d, end, ok := source.ParseStringLiteral(s, args[at].Start, source.TypeScript); ok && source.SkipSpace(s, end) >= args[at].End {
+				t.Description, t.DescriptionLine = d, f.LineAt(source.SkipSpace(s, args[at].Start))
 			}
 		}
 		if t.Description == "" {
