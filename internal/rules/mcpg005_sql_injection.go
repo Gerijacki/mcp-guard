@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/Gerijacki/mcp-guard/internal/finding"
 	"github.com/Gerijacki/mcp-guard/internal/source"
@@ -63,8 +64,13 @@ func (r sqlInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 	for _, t := range tools {
 		sqlVars := newTaintSet(f.Language, nil) // variables holding SQL built from tainted input
 		sqlText := newTaintSet(f.Language, nil) // variables holding SQL text (possibly constant)
-		walkTaint(f, t, sanitizer, func(st source.Stmt, taint *taintSet) {
+		literal := map[string]bool{}            // objects whose property names are all written in the code
+		keys := func(_, rhs string, taint *taintSet) bool {
+			return taint.find(withoutLiteralKeys(rhs, literal)) != ""
+		}
+		walkTaintWith(f, t, sanitizer, keys, func(st source.Stmt, taint *taintSet) {
 			text := st.Text
+			trackLiteralObjects(text, literal, taint)
 			if sqlAllowRe.MatchString(text) {
 				// `if table not in ALLOWED: raise` validates every tainted name it mentions.
 				for _, id := range append([]string(nil), taint.order...) {
@@ -113,6 +119,37 @@ func (r sqlInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 		})
 	}
 	return out
+}
+
+var (
+	objectLiteralRe = regexp.MustCompile(`^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*\{([\s\S]*)\}\s*;?$`)
+	computedSetRe   = regexp.MustCompile(`(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*\[([^\]]*)\]\s*=[^=]`)
+	objectKeysRe    = regexp.MustCompile(`\bObject\.keys\(\s*([A-Za-z_$][\w$]*)\s*\)`)
+)
+
+// trackLiteralObjects keeps in literal the objects written out with fixed names, and drops one
+// that later gets a name the model chose.
+func trackLiteralObjects(stmt string, literal map[string]bool, taint *taintSet) {
+	if m := objectLiteralRe.FindStringSubmatch(stmt); m != nil {
+		body := source.MaskStrings(m[2], source.TypeScript)
+		literal[m[1]] = !strings.Contains(body, "...") && !strings.Contains(body, "[")
+	}
+	for _, m := range computedSetRe.FindAllStringSubmatch(stmt, -1) {
+		if taint.find(m[2]) != "" {
+			delete(literal, m[1])
+		}
+	}
+}
+
+// withoutLiteralKeys removes Object.keys(x) of such an object: its values may be the model's,
+// its names are not.
+func withoutLiteralKeys(expr string, literal map[string]bool) string {
+	return objectKeysRe.ReplaceAllStringFunc(expr, func(call string) string {
+		if literal[objectKeysRe.FindStringSubmatch(call)[1]] {
+			return "[]"
+		}
+		return call
+	})
 }
 
 // sqlCtxArg matches sink names whose first argument is a context, so the query is second.

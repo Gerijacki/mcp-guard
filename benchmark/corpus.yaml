@@ -286,8 +286,14 @@ repos:
         tools: 14
         configs: 1
         findings:
+            MCPG001: 1
             MCPG011: 1
       labels:
+        - rule: MCPG001
+          file: src/blender_mcp/generation.py
+          tool: generate_3d (via submit) → _rodin_images
+          label: tp
+          note: The model chooses any local path and the file is read and sent to the 3D provider. Meant for reference images, with no limit on where they are.
         - rule: MCPG011
           file: integrations/codex/plugins/mcp-for-blender/.mcp.json
           label: tp

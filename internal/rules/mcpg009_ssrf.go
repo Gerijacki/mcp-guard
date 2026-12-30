@@ -161,6 +161,10 @@ func urlHostTainted(arg string, taint *taintSet) string {
 		}
 		return urlHostTainted(branches[1], taint)
 	}
+	if base, ok := joinedBase(arg, taint); ok {
+		return urlHostTainted(base, taint)
+	}
+	arg = encodedSegmentRe.ReplaceAllString(arg, "${1}")
 	if host, ok := sprintfHost(arg); ok {
 		return taint.find(host)
 	}
@@ -183,6 +187,42 @@ func urlHostTainted(arg string, taint *taintSet) string {
 		return taint.find(first)
 	}
 	return taint.find(urlHostPart(arg))
+}
+
+// f"{BASE}{quote(x, ...)}.zip" with nothing left unencoded: such a value after the base holds no "/", "@" or
+// "?", so it is a path segment and does not choose the host.
+var encodedSegmentRe = regexp.MustCompile("^([fF]?[\"'`]\\$?\\{[^{}]*\\})\\$?\\{\\s*(?:encodeURIComponent\\([^(){}]*\\)|(?:[\\w.]*\\.)?quote\\([^(){}]*\\bsafe\\s*=\\s*(?:''|\"\")\\s*\\))\\s*\\}")
+
+var joinCallRe = regexp.MustCompile(`^(?:[\w$]+\.)*_?(?:build_?[Uu]rl|buildURL|join_?[Uu]rl|url_?[Jj]oin)(\()[\s\S]*\)$`)
+
+// joinedBase returns the base of build_url(base, "/path"): a path written from the root cannot
+// move the request to another host, whatever is put after its first segment.
+func joinedBase(arg string, taint *taintSet) (string, bool) {
+	m := joinCallRe.FindStringSubmatchIndex(arg)
+	if m == nil {
+		return "", false
+	}
+	args := callArgs(arg, m[2], taint.lang)
+	if len(args) != 2 {
+		return "", false
+	}
+	path := strings.TrimLeft(strings.TrimSpace(args[1]), "fF")
+	if len(path) < 3 || !strings.ContainsRune("\"'`", rune(path[0])) || path[1] != '/' {
+		return "", false
+	}
+	rest := strings.TrimPrefix(path[2:], "$")
+	switch {
+	case strings.HasPrefix(rest, "/"): // "//host"
+		return "", false
+	case strings.HasPrefix(rest, "{"): // "/{x}" is "//host" when x starts with a slash
+		end := strings.IndexByte(rest, '}')
+		if end < 0 || taint.find(rest[:end]) != "" {
+			return "", false
+		}
+	case strings.HasPrefix(rest, string(path[0])): // "/" + x
+		return "", false
+	}
+	return args[0], true
 }
 
 var plainOperandRe = regexp.MustCompile(`^[A-Za-z_$][\w$.]*$`)
@@ -272,7 +312,7 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 			return ssrfPropagates(stmt, args[0], taint) // which may be a conditional
 		}
 	}
-	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) {
+	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) && !joinCallRe.MatchString(r) {
 		return true
 	}
 	return urlHostTainted(r, taint) != ""
