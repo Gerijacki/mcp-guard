@@ -373,29 +373,33 @@ func changedFiles(root, ref string) (map[string]bool, error) {
 	if info, err := os.Stat(root); err == nil && !info.IsDir() {
 		dir = filepath.Dir(root)
 	}
-	git := func(args ...string) ([]string, error) {
+	git := func(args ...string) (string, error) {
 		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
 		if err != nil {
-			return nil, fmt.Errorf("--changed-since: git %s: %w", strings.Join(args, " "), err)
+			return "", fmt.Errorf("--changed-since: git %s: %w", strings.Join(args, " "), err)
 		}
-		return strings.Split(strings.TrimSpace(string(out)), "\n"), nil
+		return string(out), nil
 	}
 	top, err := git("rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, err
 	}
-	changed, err := git("diff", "--name-only", "--diff-filter=d", ref, "--")
+	top = strings.TrimSuffix(strings.TrimSuffix(top, "\n"), "\r")
+	// -z: without it git quotes paths containing non-ASCII or special characters
+	// (core.quotePath), and the quoted spelling never matches a real file, so such
+	// changed files were silently left out of the scan.
+	changed, err := git("diff", "--name-only", "-z", "--diff-filter=d", ref, "--")
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := git("ls-files", "--others", "--exclude-standard")
+	untracked, err := git("ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
 		return nil, err
 	}
 	only := map[string]bool{}
-	for _, name := range append(changed, untracked...) {
-		if name = strings.TrimSpace(name); name != "" {
-			only[scanner.CanonicalPath(filepath.Join(top[0], filepath.FromSlash(name)))] = true
+	for _, name := range strings.Split(changed+untracked, "\x00") {
+		if name != "" {
+			only[scanner.CanonicalPath(filepath.Join(top, filepath.FromSlash(name)))] = true
 		}
 	}
 	return only, nil
