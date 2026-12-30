@@ -171,6 +171,7 @@ func (t *taintSet) find(text string) string {
 	}
 	text = source.MaskStringText(text, t.lang) // "report.txt" does not use report
 	text = maskNumbers(text, t.lang)
+	text = maskLabels(text, t.lang)
 	for _, id := range t.order {
 		if t.has[id] && source.ContainsIdent(text, id) {
 			return id
@@ -186,6 +187,68 @@ func (t *taintSet) removeParts(id string) {
 			t.remove(part)
 		}
 	}
+}
+
+// maskLabels blanks the names that only label a value, which are not the variable of the same
+// name: the key in { cwd: "/srv" } and the keyword in run(command="ls"). In a Python
+// dictionary the key is the variable, and { cwd } passes it on.
+func maskLabels(s string, lang source.Language) string {
+	var opener, mark byte
+	switch lang {
+	case source.TypeScript:
+		opener, mark = '{', ':'
+	case source.Python:
+		opener, mark = '(', '='
+	default:
+		return s
+	}
+	if strings.IndexByte(s, mark) < 0 {
+		return s
+	}
+	var out []byte
+	var open []byte // the brackets around the current position
+	var prev byte   // the last character that is not a space or part of a name
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '(' || c == '[' || c == '{':
+			open = append(open, c)
+		case (c == ')' || c == ']' || c == '}') && len(open) > 0:
+			open = open[:len(open)-1]
+		case isNameByte(c):
+			end := i + 1
+			for end < len(s) && isNameByte(s[end]) {
+				end++
+			}
+			next := end
+			for next < len(s) && strings.IndexByte(" \t\r\n", s[next]) >= 0 {
+				next++
+			}
+			label := (prev == opener || prev == ',') && len(open) > 0 && open[len(open)-1] == opener &&
+				next < len(s) && s[next] == mark && (next+1 == len(s) || s[next+1] != mark)
+			if label {
+				if out == nil {
+					out = []byte(s)
+				}
+				for j := i; j < end; j++ {
+					out[j] = ' '
+				}
+			}
+			i, prev = end-1, 'a'
+			continue
+		}
+		if c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			prev = c
+		}
+	}
+	if out == nil {
+		return s
+	}
+	return string(out)
+}
+
+func isNameByte(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // walkTaint visits the statements of a tool body in order. visit is called for each
