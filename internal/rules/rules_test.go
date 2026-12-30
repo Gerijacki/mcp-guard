@@ -36,6 +36,7 @@ var wantCounts = map[string]int{
 	"MCPG004/vulnerable/labelled_values.ts":         4,
 	"MCPG004/vulnerable/labelled_values.py":         2,
 	"MCPG004/vulnerable/spread_and_fields.ts":       3,
+	"MCPG004/vulnerable/own_arguments.ts":           2,
 	"MCPG005/vulnerable/model_key.ts":               1,
 	"MCPG005/vulnerable/model_columns.ts":           2,
 	"MCPG009/vulnerable/appended_to_base.py":        4,

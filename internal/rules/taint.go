@@ -270,6 +270,7 @@ func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, prop
 			top = st.Indent
 		}
 	}
+	tables := lookupsOf(f)
 	for _, st := range stmts {
 		visit(st, taint)
 		if m := keyedAssignRe.FindStringSubmatch(st.Text); m != nil && taint.find(m[2]) != "" {
@@ -285,7 +286,7 @@ func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, prop
 		if f.Language == source.Go && typedAccessRe.MatchString(a.rhs) {
 			continue // req.RequireInt(...) and friends return numbers and booleans
 		}
-		if taint.find(a.rhs) == "" {
+		if taint.find(tables.mask(a.rhs, taint)) == "" {
 			// A clean overwrite at the top level of the handler dominates what follows, so
 			// the target stops being tainted. Inside a branch it might not run: keep the taint.
 			if a.overwrite && st.Indent <= top {
