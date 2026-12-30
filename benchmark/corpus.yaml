@@ -12,12 +12,13 @@ repos:
     - name: modelcontextprotocol/servers
       commit: f46d9578190b476b3501923ea8977d899e8db2cb
       expect:
-        tools: 28
+        tools: 45
         configs: 1
         findings:
             MCPG006: 3
             MCPG008: 2
             MCPG009: 2
+            MCPG013: 1
       labels:
         - rule: MCPG008
           file: src/everything/transports/sse.ts
@@ -52,6 +53,11 @@ repos:
           tool: call_tool (via fetch_url)
           label: tp
           note: The fetch server requests whatever URL the model gives it and follows redirects, by design (its README warns about internal addresses). Detected through the fetch_url helper.
+        - rule: MCPG013
+          file: src/everything/tools/get-env.ts
+          tool: get-env
+          label: tp
+          note: The demo tool serializes process.env into its reply. Registered with a name and configuration held in constants.
     - name: modelcontextprotocol/python-sdk
       commit: f1b6589088534632fef92238ee9750951e3c0185
       expect:
@@ -234,7 +240,7 @@ repos:
     - name: upstash/context7
       commit: 635cfc8a1ea86c8a3505128b9d7e46e1f39357e1
       expect:
-        tools: 0
+        tools: 2
         configs: 6
         findings:
             MCPG011: 1
