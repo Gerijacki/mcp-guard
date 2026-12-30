@@ -101,6 +101,9 @@ func withoutContents(stmt string, lang source.Language, reads *regexp.Regexp) st
 	return out.String()
 }
 
+// The list in lines.extend(open(p)) receives what was read; it is not the path.
+var collectorRe = regexp.MustCompile(`^(\s*(?:await\s+)?)[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(\.(?:append|extend|push)\s*\()`)
+
 // Node's path.join also collapses "..". Python's os.path.join does not.
 var tsJoinRe = regexp.MustCompile(`\bpath\.(?:posix\.|win32\.)?join\s*\(`)
 
@@ -194,7 +197,7 @@ func (r fileAccessRule) CheckTools(f *source.File, tools []source.Tool) []findin
 			if (!isWrite && !isRead) || sanitizeRe.MatchString(st.Text) || guard.covers(st.Text) {
 				return
 			}
-			p := taint.find(withoutContents(confiners.mask(st.Text), f.Language, reads))
+			p := taint.find(withoutContents(collectorRe.ReplaceAllString(confiners.mask(st.Text), "${1}${2}"), f.Language, reads))
 			if library != "" {
 				p = taint.find(library)
 			}
