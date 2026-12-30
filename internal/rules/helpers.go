@@ -82,7 +82,7 @@ type helperState struct {
 	file    *source.File
 	funcs   map[string]source.Func // same-file helpers (unambiguous names)
 	resolve Resolver
-	seen    map[string]bool // helper views already created in this file
+	seen    map[string]int // helper views created in this file, at the smallest depth reached
 	cross   []CrossCall
 }
 
@@ -205,7 +205,7 @@ func buildViews(f *source.File, resolve Resolver) ([]source.Tool, []CrossCall) {
 	out := base
 	var cross []CrossCall
 	if len(base) > 0 && (len(f.Funcs) > 0 || resolve != nil) {
-		st := &helperState{file: f, funcs: localFuncs(f), resolve: resolve, seen: map[string]bool{}}
+		st := &helperState{file: f, funcs: localFuncs(f), resolve: resolve, seen: map[string]int{}}
 		if len(st.funcs) > 0 || resolve != nil {
 			out = append([]source.Tool(nil), base...)
 			for _, t := range base {
@@ -238,23 +238,27 @@ func PendingCalls(f *source.File, resolve Resolver) []CrossCall {
 
 // CheckCross runs the taint rules on helper views of g that were reached from other files,
 // and returns the findings plus the calls those helpers make into yet other files.
-// done holds the (file, helper, params) keys already analyzed anywhere; it is updated.
-func CheckCross(rs []Rule, g *source.File, calls []CrossCall, resolve Resolver, done map[string]bool) ([]finding.Finding, []CrossCall) {
+// done holds the (file, helper, params) keys already analyzed anywhere, with the smallest depth
+// each was reached at; it is updated.
+func CheckCross(rs []Rule, g *source.File, calls []CrossCall, resolve Resolver, done map[string]int) ([]finding.Finding, []CrossCall) {
 	var views []source.Tool
 	var next []CrossCall
-	st := &helperState{file: g, funcs: localFuncs(g), resolve: resolve, seen: map[string]bool{}}
-	if keys, ok := g.Cache["localViewKeys"].(map[string]bool); ok {
-		for k := range keys { // helpers already analyzed through g's own tools
-			done[k], st.seen[k] = true, true
+	st := &helperState{file: g, funcs: localFuncs(g), resolve: resolve, seen: map[string]int{}}
+	if keys, ok := g.Cache["localViewKeys"].(map[string]int); ok {
+		for k, depth := range keys { // helpers already analyzed through g's own tools
+			reach(done, k, depth)
+			st.seen[k] = done[k]
 		}
 	}
 	for _, c := range calls {
-		if done[c.key()] {
+		analyzed, covered := reach(done, c.key(), c.Depth)
+		if covered {
 			continue
 		}
-		done[c.key()] = true
 		v := c.view()
-		views = append(views, v)
+		if !analyzed {
+			views = append(views, v)
+		}
 		if c.Depth+1 < maxHelperDepth {
 			views = append(views, st.views(v, c.Depth+1)...)
 		}
@@ -276,8 +280,24 @@ func SortCalls(cs []CrossCall) {
 		if a.Caller != b.Caller {
 			return a.Caller < b.Caller
 		}
-		return a.key() < b.key()
+		if ak, bk := a.key(), b.key(); ak != bk {
+			return ak < bk
+		}
+		return a.Depth < b.Depth
 	})
+}
+
+// reach records that the view under key was reached at depth. analyzed reports that it was
+// reached before, so it must not be analyzed twice; covered, that this was by a chain at
+// least as short, so there is nothing further to follow either. A shorter chain leaves room
+// under maxHelperDepth for calls the longer one could not follow.
+func reach(seen map[string]int, key string, depth int) (analyzed, covered bool) {
+	old, analyzed := seen[key]
+	if analyzed && old <= depth {
+		return true, true
+	}
+	seen[key] = depth
+	return analyzed, false
 }
 
 func (h *helperState) views(t source.Tool, depth int) []source.Tool {
@@ -380,12 +400,14 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 				newHelperCall(stmts, min(before, len(stmts)), checked, derived, t.Params, argExpressions(f, fn, args)))
 			if local {
 				c := CrossCall{Caller: t.Name, Kind: t.Kind, Line: t.Line, Annotations: t.Annotations, Guards: guards, Calls: calls, Origin: f, Fn: fn, Params: tainted, LiteralArgv: argv, FixedHost: hosts, OpenArgv: open, Helper: t.Helper, Depth: depth}
-				if h.seen[c.key()] {
+				analyzed, covered := reach(h.seen, c.key(), depth)
+				if covered {
 					continue
 				}
-				h.seen[c.key()] = true
 				view := c.view()
-				views = append(views, view)
+				if !analyzed {
+					views = append(views, view)
+				}
 				views = append(views, h.views(view, depth+1)...)
 				continue
 			}

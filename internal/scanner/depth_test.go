@@ -38,3 +38,47 @@ def run_it(command: str) -> str:
 		}
 	}
 }
+
+// A helper first reached through a long chain, where the limit stops the walk, is still
+// followed further when a shorter chain reaches it, and is reported only once.
+func TestHelperReachedByLongerAndShorterChain(t *testing.T) {
+	const head = `from mcp.server.fastmcp import FastMCP
+mcp = FastMCP("deep")
+`
+	tool := func(name, call string) string {
+		return "\n@mcp.tool()\ndef " + name + "(command: str) -> str:\n    return " + call + "(command)\n"
+	}
+	step := func(name, next string) string {
+		return "def " + name + "(value):\n    return " + next + "(value)\n"
+	}
+	last := func(name string) string { return "def " + name + "(value):\n    os.system(value)\n" }
+	chain := step("outer", "inner") + step("inner", "shared")
+	sink := step("shared", "run_shell") + last("run_shell")
+	for name, files := range map[string]map[string]string{
+		"one file, long chain first":  {"server.py": head + tool("a_long", "outer") + tool("b_short", "shared") + chain + sink},
+		"one file, short chain first": {"server.py": head + tool("a_short", "shared") + tool("b_long", "outer") + chain + sink},
+		"other file, long chain first": {
+			"server.py": "from ext import shared\n" + head + tool("a_long", "outer") + tool("b_short", "shared") + chain,
+			"ext.py":    sink,
+		},
+		"other file, short chain first": {
+			"server.py": "from ext import shared\n" + head + tool("a_short", "shared") + tool("b_long", "outer") + chain,
+			"ext.py":    sink,
+		},
+		"long chain in the helper's own file": {
+			"server.py": "from ext import shared\n" + head + tool("direct", "shared"),
+			"ext.py":    head + tool("local_long", "outer") + chain + sink,
+		},
+	} {
+		res := scanDir(t, writeProject(t, files), Options{})
+		n := 0
+		for _, f := range res.Findings {
+			if f.RuleID == "MCPG004" {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("%s: %d MCPG004 findings, want 1: %+v", name, n, res.Findings)
+		}
+	}
+}
