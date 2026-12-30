@@ -583,7 +583,8 @@ func IdentIndex(text, name string) int {
 			return -1
 		}
 		i += off
-		before := i == 0 || (!isIdentChar(text[i-1]) && text[i-1] != '.')
+		// x.name reads a property of x, while ...name spreads name itself.
+		before := i == 0 || (!isIdentChar(text[i-1]) && text[i-1] != '.') || strings.HasSuffix(text[:i], "...")
 		after := i+len(name) >= len(text) || !isIdentChar(text[i+len(name)])
 		if before && after {
 			return i
