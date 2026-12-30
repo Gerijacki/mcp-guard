@@ -680,6 +680,10 @@ func MaskStrings(s string, lang Language) string {
 	return string(b)
 }
 
+// MaskComments blanks the comments of s. Unlike File.Code it keeps no cache, so it is safe
+// on the content of a file that another goroutine is working on.
+func MaskComments(s string, lang Language) string { return maskComments(s, lang) }
+
 // maskComments returns s with every comment replaced by spaces (newlines kept), so that
 // byte offsets and line numbers are unchanged. String literals are preserved.
 func maskComments(s string, lang Language) string {
