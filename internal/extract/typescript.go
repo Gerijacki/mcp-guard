@@ -66,12 +66,21 @@ func extractTypeScript(f *source.File) []source.Tool {
 		}
 		name, _, ok := source.ParseStringLiteral(s, args[0].Start, source.TypeScript)
 		if !ok {
+			name, ok = tsRegisteredName(f, strings.TrimSpace(args[0].Text(s)))
+		}
+		if !ok {
 			continue
 		}
 		t := source.Tool{Name: name, Line: f.LineAt(m[0]), Kind: kind, Receiver: receiver}
 		last := args[len(args)-1]
 		mid := s[args[0].End:last.Start]
 		midStart := args[0].End
+		configured := false // the configuration is a constant of its own
+		if len(args) >= 3 && kind != "resource" {
+			if from, to, ok := tsObjectConstant(f, args[1].Text(s)); ok {
+				mid, midStart, configured = s[from:to], from, true
+			}
+		}
 		at := 1
 		if i, ok := descriptionAt[m[0]]; ok && i < len(args) {
 			at = i
@@ -87,7 +96,7 @@ func extractTypeScript(f *source.File) []source.Tool {
 			}
 		}
 		// server.tool("x", DESCRIPTION, schema, handler): the second argument is not a literal.
-		if t.Description == "" && len(args) >= 3 && kind != "resource" && !strings.HasPrefix(strings.TrimSpace(args[1].Text(s)), "{") {
+		if t.Description == "" && !configured && len(args) >= 3 && kind != "resource" && !strings.HasPrefix(strings.TrimSpace(args[1].Text(s)), "{") {
 			t.DescriptionDynamic = true
 		}
 		if t.Description == "" && hasKey(mid, "description") {

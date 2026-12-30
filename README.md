@@ -54,7 +54,7 @@ Measured in CI on published vulnerabilities of MCP servers and on pinned public 
 |---|---|
 | Vulnerabilities from published advisories | 29 of 64 (45%) |
 | The same, on repositories never used to tune the rules | 5 of 29 (17%) |
-| Real findings among those reported on 23 pinned repositories | 65 of 65 (100%) |
+| Real findings among those reported on 23 pinned repositories | 66 of 66 (100%) |
 <!-- detection:end -->
 
 It is a static scanner: it misses flaws, and a clean result is not proof of safety. [What it detects, what it misses and why](docs/detection.md).
