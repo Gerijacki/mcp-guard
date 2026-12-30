@@ -424,7 +424,7 @@ func tsHandler(f *source.File, off, limit int) ([]string, int, int, bool) {
 					return params, k + 1, close, true
 				}
 			}
-			return params, k, max(k+1, limit), true
+			return params, k, max(k+1, tsExpressionEnd(f.Skeleton(), k, limit)), true
 		case s[j] == '{':
 			if close := source.MatchClose(s, j, source.TypeScript); close > 0 {
 				return params, j + 1, close, true
@@ -435,6 +435,39 @@ func tsHandler(f *source.File, off, limit int) ([]string, int, int, bool) {
 		}
 	}
 	return nil, 0, 0, false
+}
+
+// tsExpressionEnd returns the offset just past the expression that starts at from: the body of
+// an arrow function without braces. It stops at a ";", at a bracket that closes something
+// opened before, or at a line break after which the expression does not go on (code without
+// semicolons). s has comments and the contents of strings blanked.
+func tsExpressionEnd(s string, from, limit int) int {
+	depth, last := 0, from // last: just past the last byte that is not a space
+	for i := from; i < min(limit, len(s)); i++ {
+		switch c := s[i]; c {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth--; depth < 0 {
+				return last
+			}
+		case ';':
+			if depth == 0 {
+				return last
+			}
+		case '\n':
+			if depth == 0 && last > from && !strings.ContainsRune("=+-*/%&|^!?:,<>.", rune(s[last-1])) {
+				next := source.SkipSpace(s, i)
+				if next >= len(s) || !strings.ContainsRune(".?:+-*/%&|=<>^,", rune(s[next])) {
+					return last
+				}
+			}
+		}
+		if c := s[i]; c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			last = i + 1
+		}
+	}
+	return last
 }
 
 // tsResolveFunc finds the declaration of a named handler function in the file.
