@@ -22,6 +22,10 @@ import (
 
 const maxHelperDepth = 3
 
+// MemberSeparator joins the two halves of receiver.name in the name given to a Resolver, when
+// the receiver's class is unknown and it may be an imported module.
+const MemberSeparator = "::"
+
 var (
 	callRe = regexp.MustCompile(`(?:^|[^\w$.])(?:(?:self|cls|this)\.)?([A-Za-z_$][\w$]*)\s*\(`)
 	// Method calls on an object: repo.read(, this.repo.read(, self.read(
@@ -161,8 +165,11 @@ func methodCalls(f *source.File, stmt, current string) (names []string, parens [
 		case class == "" && receiver[0] >= 'A' && receiver[0] <= 'Z' && !strings.Contains(receiver, "."):
 			class = receiver // a static method
 		}
-		if class != "" {
+		switch {
+		case class != "":
 			names, parens = append(names, class+"."+method), append(parens, m[1]-1)
+		case !strings.Contains(receiver, ".") && receiver != "this" && receiver != "self":
+			names, parens = append(names, receiver+MemberSeparator+method), append(parens, m[1]-1)
 		}
 	}
 	return names, parens
