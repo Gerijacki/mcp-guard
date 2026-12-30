@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -22,6 +23,10 @@ var (
 	assignRe = regexp.MustCompile(`^(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*(?:\s*,\s*[A-Za-z_$][\w$]*)*|\{(?:[^{}]|\{[^{}]*\})*\}|\[[^\]]*\])\s*(?::\s*[^=]+?)?\s*(:=|\+=|=)\s*([^=>][\s\S]*)$`)
 	// d["k"] = v, d[k] = v, self.x = v, this.x = v: the whole container/field becomes tainted.
 	memberAssignRe = regexp.MustCompile(`^((?:self|this)\.[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)(?:\s*\[[^\]]*\])?\s*(?:\+=|=)\s*([^=>][\s\S]*)$`)
+	// job.script = v: only that field is tainted, not its siblings.
+	fieldAssignRe = regexp.MustCompile(`^([A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*)\s*(?:\+=|=)\s*([^=>][\s\S]*)$`)
+	// row[column] = 1: a key the model chose becomes one of the names of row.
+	keyedAssignRe = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\s*\[([^\]]+)\]\s*(?:\+=|=)\s*[^=>]`)
 	// xs.append(v), xs.push(v), s.add(v)...: the receiver becomes tainted.
 	mutateRe = regexp.MustCompile(`^([A-Za-z_$][\w$]*)\.(?:append|extend|insert|push|unshift|add|update|setdefault|set)\s*\(([\s\S]*)\)$`)
 	// with open(p) as f: / async with client.get(u) as r:
@@ -80,6 +85,9 @@ func parseAssign(stmt string) (assign, bool) {
 	}
 	if m := memberAssignRe.FindStringSubmatch(stmt); m != nil {
 		return assign{ids: []string{strings.Join(strings.Fields(strings.SplitN(m[1], "[", 2)[0]), "")}, rhs: m[2]}, true
+	}
+	if m := fieldAssignRe.FindStringSubmatch(stmt); m != nil {
+		return assign{ids: []string{m[1]}, rhs: m[2]}, true
 	}
 	if m := mutateRe.FindStringSubmatch(stmt); m != nil && !notVars[m[1]] {
 		return assign{ids: []string{m[1]}, rhs: m[2]}, true
@@ -171,6 +179,15 @@ func (t *taintSet) find(text string) string {
 	return ""
 }
 
+// removeParts removes what was recorded about the fields and property names of id.
+func (t *taintSet) removeParts(id string) {
+	for _, part := range append([]string(nil), t.order...) {
+		if strings.HasPrefix(part, id+".") || strings.HasSuffix(part, "("+id+")") {
+			t.remove(part)
+		}
+	}
+}
+
 // walkTaint visits the statements of a tool body in order. visit is called for each
 // statement with the taint state *before* the statement's own assignment is applied.
 // Assignments whose right-hand side matches sanitizer remove the target from the set.
@@ -192,6 +209,12 @@ func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, prop
 	}
 	for _, st := range stmts {
 		visit(st, taint)
+		if m := keyedAssignRe.FindStringSubmatch(st.Text); m != nil && taint.find(m[2]) != "" {
+			// Only what lists the names is affected: the values are as they were.
+			for _, names := range []string{"Object.keys(%s)", "Object.entries(%s)", "%s.keys()", "%s.items()"} {
+				taint.add(fmt.Sprintf(names, m[1]))
+			}
+		}
 		a, ok := parseAssign(st.Text)
 		if !ok {
 			continue
@@ -205,6 +228,7 @@ func walkTaintWith(f *source.File, t source.Tool, sanitizer *regexp.Regexp, prop
 			if a.overwrite && st.Indent <= top {
 				for _, id := range a.ids {
 					taint.remove(id)
+					taint.removeParts(id) // the fields and names of the object it replaces
 				}
 			}
 			continue
