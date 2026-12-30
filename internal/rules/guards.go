@@ -13,7 +13,8 @@ import (
 // roots, cannot be attributed and still protects the whole handler.
 
 type valueGuard struct {
-	re *regexp.Regexp
+	re   *regexp.Regexp
+	lang source.Language
 	// roots maps each value to the parameters, or fields of one, it comes from.
 	roots map[string]map[string]bool
 	// checked are the roots, or their properties, named by the checks passed so far.
@@ -73,12 +74,19 @@ func newValueGuard(f *source.File, t *source.Tool, re *regexp.Regexp) (g valueGu
 		texts[i] = st.Text
 	}
 	g = followValues(re, t.Params, texts)
+	g.lang = f.Language
 	for _, st := range stmts {
-		if re.MatchString(st.Text) && len(g.mentioned(st.Text)) == 0 {
+		if g.matches(st.Text) && len(g.mentioned(st.Text)) == 0 {
 			return g, true
 		}
 	}
 	return g, false
+}
+
+// matches reports whether stmt is a check. The wording of a message is not: "ask an admin to
+// add it to ALLOWED_DIRS" restricts nothing.
+func (g valueGuard) matches(stmt string) bool {
+	return g.re.MatchString(stmt) && g.re.MatchString(source.MaskProse(stmt, g.lang))
 }
 
 // followValues records which parameters, or fields of one, each value of a body comes from.
@@ -159,18 +167,20 @@ func fieldReads(text, id string) []string {
 func checkedByCallers(f *source.File, t source.Tool, re *regexp.Regexp) (passed []string, all bool) {
 	checked := map[string]bool{} // parameters of the current level that are already safe
 	for i, call := range t.Calls {
-		matches := i < len(t.Guards) && callerMatches(f, re, t.Guards[i])
+		matches := i < len(t.Guards) && callerMatches(f, re, t.Guards[i]) &&
+			callerMatches(f, re, source.MaskProse(t.Guards[i], f.Language))
 		if !matches && len(checked) == 0 {
 			continue
 		}
 		g := followValues(re, call.Params, call.Stmts)
+		g.lang = f.Language
 		safe := map[string]bool{}
 		for p := range checked {
 			safe[p] = true
 		}
 		if matches {
 			for _, st := range call.Stmts {
-				if !re.MatchString(st) {
+				if !g.matches(st) {
 					continue
 				}
 				named := g.sources(st)
@@ -220,7 +230,7 @@ func (g valueGuard) mentioned(text string) map[string]bool {
 
 // apply clears, at a checking statement, every value related to the ones it names.
 func (g valueGuard) apply(stmt string, taint *taintSet) {
-	if !g.re.MatchString(stmt) {
+	if !g.matches(stmt) {
 		return
 	}
 	now := g.mentioned(stmt)

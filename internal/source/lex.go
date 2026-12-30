@@ -680,6 +680,43 @@ func MaskStrings(s string, lang Language) string {
 	return string(b)
 }
 
+// MaskProse is MaskStrings for the literals that read as a sentence only: three words or more
+// and nothing interpolated. A message about an allowlist is not one, but a host, a key or a
+// pattern inside quotes can still be part of a check.
+func MaskProse(s string, lang Language) string {
+	var b []byte
+	for i := 0; i < len(s); {
+		if end, ok := skipComment(s, i, lang); ok {
+			i = end
+			continue
+		}
+		if !isLiteral(s, i, lang) {
+			i++
+			continue
+		}
+		end := skipString(s, i, lang)
+		if end <= i {
+			i++
+			continue
+		}
+		if text := s[i:end]; end > i+2 && !strings.Contains(text, "{") && len(strings.Fields(text)) >= 3 {
+			if b == nil {
+				b = []byte(s)
+			}
+			for j := i + 1; j < end-1; j++ {
+				if b[j] != '\n' {
+					b[j] = ' '
+				}
+			}
+		}
+		i = end
+	}
+	if b == nil {
+		return s
+	}
+	return string(b)
+}
+
 // MaskComments blanks the comments of s. Unlike File.Code it keeps no cache, so it is safe
 // on the content of a file that another goroutine is working on.
 func MaskComments(s string, lang Language) string { return maskComments(s, lang) }
