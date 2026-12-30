@@ -666,9 +666,10 @@ cases:
     files:
       - "meta_ads_mcp/__init__.py"
       - "meta_ads_mcp/core/utils.py"
-    status: missed
-    cause: flow-not-followed
-    why: "the URL is fetched by a helper imported from another module"
+    status: detected
+    match:
+      file: "meta_ads_mcp/core/utils.py"
+      tool: "upload_ad_image (via try_multiple_download_methods) → download_image"
   - advisory: GHSA-wmg3-h8mf-wgvr
     repo: Flux159/mcp-server-kubernetes
     commit: 662a19193fa79de1e4fa4f53faa25191c41481dc
