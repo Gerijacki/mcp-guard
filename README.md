@@ -52,7 +52,7 @@ Measured in CI on published vulnerabilities of MCP servers and on pinned public 
 <!-- detection:start -->
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 26 of 64 (41%) |
+| Vulnerabilities from published advisories | 27 of 64 (42%) |
 | The same, on repositories never used to tune the rules | 4 of 29 (14%) |
 | Real findings among those reported on 23 pinned repositories | 64 of 64 (100%) |
 <!-- detection:end -->
@@ -139,7 +139,7 @@ Every rule is mapped to the [OWASP MCP Top 10, LLM Top 10 and Agentic Top 10](do
 
 | Language | Recognized |
 |---|---|
-| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()` / `mcp.tool()(fn)`, low-level `@server.call_tool()`, SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()`; own registries where a class derived from a `Tool` base has an `apply` method, in a project that imports an MCP SDK |
+| Python | Official SDK / FastMCP: `@mcp.tool()` (also bare `@tool`), `mcp.add_tool()` / `Tool.from_function()` / `mcp.tool()(fn)`, low-level `@server.call_tool()`, project registries (`ToolMetadata(name=..., input_schema=..., handler=self.fn)`), SDK v2 `Server(on_call_tool=...)` and `types.Tool(...)`, plus `@mcp.resource()` and `@mcp.prompt()`; own registries where a class derived from a `Tool` base has an `apply` method, in a project that imports an MCP SDK |
 | TypeScript / JavaScript | `@modelcontextprotocol/sdk`: `server.tool()`, `server.registerTool()`, `server.resource()`, `server.prompt()`, `setRequestHandler(CallToolRequestSchema)` and SDK v2 `setRequestHandler("tools/call")`, `{ name, description, inputSchema }` definitions; Claude Agent SDK `tool()`; `name: tool({ execute })` objects, such as `@supabase/mcp-utils`; `fastmcp`: `server.addTool({ ... })`; modules of a `tools` folder that export `schema` and `handler`, in a project that imports an MCP SDK |
 | Go | [mark3labs/mcp-go](https://github.com/mark3labs/mcp-go) (`mcp.NewTool`, `s.AddTool`, `AddPrompt`, `AddResource`) and the [official Go SDK](https://github.com/modelcontextprotocol/go-sdk) (`mcp.AddTool`, `&mcp.Tool{}`) |
 | Client configs | Claude Desktop, Claude Code (`.mcp.json`), VS Code, Cursor, Windsurf, Cline, Zed: any JSON/JSONC with an `mcpServers`/`servers` map; Codex `config.toml` (`[mcp_servers.*]`); Continue-style YAML |

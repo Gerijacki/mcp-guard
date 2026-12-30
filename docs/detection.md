@@ -6,7 +6,7 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 
 | Measure | Result |
 |---|---|
-| Vulnerabilities from published advisories | 26 of 64 (41%) |
+| Vulnerabilities from published advisories | 27 of 64 (42%) |
 | The same, on repositories never used to tune the rules | 4 of 29 (14%) |
 | Real findings among those reported on 23 pinned repositories | 64 of 64 (100%) |
 
@@ -21,18 +21,18 @@ Two benchmarks, both run in CI, so a number here cannot drift from what the scan
 | Language | Detected |
 |---|---|
 | go | 3 of 9 (33%) |
-| python | 6 of 16 (38%) |
+| python | 7 of 16 (44%) |
 | typescript | 17 of 39 (44%) |
 
 | Rule | Detected |
 |---|---|
-| MCPG001 | 8 of 21 (38%) |
+| MCPG001 | 9 of 21 (43%) |
 | MCPG004 | 12 of 29 (41%) |
 | MCPG005 | 1 of 4 (25%) |
 | MCPG009 | 4 of 8 (50%) |
 | MCPG012 | 1 of 2 (50%) |
 
-Dev set: 22 of 35 (63%). Held out: 4 of 29 (14%).
+Dev set: 23 of 35 (66%). Held out: 4 of 29 (14%).
 
 ## Why advisories are missed (dev set)
 
@@ -40,8 +40,8 @@ Dev set: 22 of 35 (63%). Held out: 4 of 29 (14%).
 |---|---|---|
 | `flawed-guard` | the code checks the value, and the check is wrong or incomplete | 4 |
 | `flow-not-followed` | the sink is modelled, but the scanner loses the value on the way to it | 4 |
-| `entry-not-found` | the tool or handler that receives the input is not recognised | 2 |
 | `sink-not-modelled` | the dangerous operation is one no rule knows | 2 |
+| `entry-not-found` | the tool or handler that receives the input is not recognised | 1 |
 | `not-exploitable` | the input cannot carry an attack at this commit | 1 |
 
 ## Precision by rule
@@ -68,6 +68,7 @@ Rules without a labelled finding on these repositories are not listed.
 | [GHSA-wfmg-598x-58c5](https://github.com/advisories/GHSA-wfmg-598x-58c5) | oaslananka/kicad-mcp-pro | MCPG001 |
 | [GHSA-r32g-3hfv-h4jj](https://github.com/advisories/GHSA-r32g-3hfv-h4jj) | pinepaper/mcp-server | MCPG009 |
 | [GHSA-w42c-h7hr-f67p](https://github.com/advisories/GHSA-w42c-h7hr-f67p) | zzet/gortex | MCPG001 |
+| [GHSA-vvr2-h2jp-838m](https://github.com/advisories/GHSA-vvr2-h2jp-838m) | vitali87/code-graph-rag | MCPG001 |
 | [GHSA-r57g-mc79-8hj2](https://github.com/advisories/GHSA-r57g-mc79-8hj2) | djust-org/djust | MCPG001 |
 | [GHSA-9gfj-28hw-jchp](https://github.com/advisories/GHSA-9gfj-28hw-jchp) | knowns-dev/knowns | MCPG001 |
 | [GHSA-vcv2-r9jh-99m5](https://github.com/advisories/GHSA-vcv2-r9jh-99m5) | ruvnet/agentic-flow | MCPG004 |
@@ -100,7 +101,6 @@ Held-out misses are not listed: nobody reads them, so that they stay a fair test
 |---|---|---|---|
 | [GHSA-4rj4-rcrq-gr92](https://github.com/advisories/GHSA-4rj4-rcrq-gr92) | achiya-automation/safari-mcp | MCPG004 | `flawed-guard` |
 | [GHSA-5m6c-38r8-5w76](https://github.com/advisories/GHSA-5m6c-38r8-5w76) | dagucloud/dagu | MCPG001 | `flow-not-followed` |
-| [GHSA-vvr2-h2jp-838m](https://github.com/advisories/GHSA-vvr2-h2jp-838m) | vitali87/code-graph-rag | MCPG001 | `entry-not-found` |
 | [GHSA-49mq-fc6q-3h46](https://github.com/advisories/GHSA-49mq-fc6q-3h46) | ooples/token-optimizer-mcp | MCPG004 | `flow-not-followed` |
 | [GHSA-pqrj-4gwg-h5f7](https://github.com/advisories/GHSA-pqrj-4gwg-h5f7) | apache/doris-mcp-server | MCPG005 | `flow-not-followed` |
 | [GHSA-3ch2-jxxc-v4xf](https://github.com/advisories/GHSA-3ch2-jxxc-v4xf) | akoskm/create-mcp-server-stdio | MCPG004 | `not-exploitable` |
