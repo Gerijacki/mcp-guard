@@ -17,6 +17,8 @@ import (
 // wantCounts pins the exact number of findings per vulnerable fixture so that both
 // missed detections and new duplicates show up as test failures.
 var wantCounts = map[string]int{
+	"MCPG009/vulnerable/chosen_base.go":             3,
+	"MCPG001/vulnerable/tool_constructor.go":        1,
 	"MCPG001/vulnerable/derived_in_one_caller.py":   1,
 	"MCPG001/vulnerable/prose_is_not_a_check.py":    3,
 	"MCPG001/vulnerable/handler_registry.py":        1,

@@ -129,6 +129,8 @@ type Tool struct {
 	// Receiver is the server object the tool is registered on ("mcp", "server"), when the
 	// registration syntax names one. Two registrations on different receivers are different servers.
 	Receiver string
+	// Unregistered marks a tool that is only built here: registering it happens elsewhere.
+	Unregistered bool
 	// Kind is "" for a tool, "resource" or "prompt" for the other MCP primitives whose
 	// handlers also take model-influenced input and are analyzed like tools.
 	Kind string
