@@ -236,7 +236,30 @@ repos:
       expect:
         tools: 66
         configs: 1
-        findings: {}
+        findings:
+            MCPG006: 3
+            MCPG013: 1
+      labels:
+        - rule: MCPG013
+          file: test-servers/src/test-server-fixtures.ts
+          tool: get-env
+          label: tp
+          note: In a test server, the tool serializes process.env into its reply.
+        - rule: MCPG006
+          file: test-servers/src/test-server-fixtures.ts
+          tool: remove_resource
+          label: tp
+          note: In a test server, the tool removes a registration with no confirmation and no destructiveHint.
+        - rule: MCPG006
+          file: test-servers/src/test-server-fixtures.ts
+          tool: remove_tool
+          label: tp
+          note: In a test server, the tool removes a registration with no confirmation and no destructiveHint.
+        - rule: MCPG006
+          file: test-servers/src/test-server-fixtures.ts
+          tool: remove_prompt
+          label: tp
+          note: In a test server, the tool removes a registration with no confirmation and no destructiveHint.
     - name: upstash/context7
       commit: 635cfc8a1ea86c8a3505128b9d7e46e1f39357e1
       expect:

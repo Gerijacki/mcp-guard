@@ -23,10 +23,11 @@ const (
 )
 
 type cmdSink struct {
-	re       *regexp.Regexp
-	requires *regexp.Regexp // extra evidence required in the statement (e.g. shell=True)
-	kind     sinkKind
-	argIndex int // for sinkProgram: which call argument names the program
+	re          *regexp.Regexp
+	requires    *regexp.Regexp // extra evidence required in the statement (e.g. shell=True)
+	kind        sinkKind
+	argIndex    int  // for sinkProgram: which call argument names the program
+	commandOnly bool // for sinkShell: only the first argument is parsed by a shell
 }
 
 var cmdSinks = map[source.Language][]cmdSink{
@@ -40,7 +41,7 @@ var cmdSinks = map[source.Language][]cmdSink{
 		{re: shellListRe, kind: sinkShellList},
 	},
 	source.TypeScript: {
-		{re: regexp.MustCompile(`(?:^|[^.\w$])(?:exec|execSync|execAsync|execPromise|execP)\s*\(|\b(?:child_process|childProcess|cp)\.(?:exec|execSync)\s*\(|\bexecaCommand(?:Sync)?\s*\(|\bshell\.exec\s*\(`), kind: sinkShell},
+		{re: regexp.MustCompile(`(?:^|[^.\w$])(?:exec|execSync|execAsync|execPromise|execP)\s*\(|\b(?:child_process|childProcess|cp)\.(?:exec|execSync)\s*\(|\bexecaCommand(?:Sync)?\s*\(|\bshell\.exec\s*\(`), kind: sinkShell, commandOnly: true},
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), requires: regexp.MustCompile(`\bshell\s*:\s*(?:true|['"])`), kind: sinkShell},
 		{re: regexp.MustCompile(`\b(?:spawn|spawnSync|execFile|execFileSync|execa|execaSync)\s*\(`), requires: tsArgvShellRe, kind: sinkShell},
 		{re: regexp.MustCompile(`(?:^|[^.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bvm\.run\w*\s*\(`), kind: sinkCode},
@@ -173,6 +174,11 @@ func (r commandInjectionRule) CheckTools(f *source.File, tools []source.Tool) []
 				var p string
 				switch s.kind {
 				case sinkShell, sinkCode:
+					if s.commandOnly { // what follows the command are options, not shell text
+						if list := callArgs(st.Text, loc[1]-1, f.Language); len(list) > 0 {
+							args = list[0]
+						}
+					}
 					if quoteRe.MatchString(args) {
 						return
 					}
