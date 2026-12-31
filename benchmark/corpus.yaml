@@ -443,7 +443,7 @@ repos:
     - name: qdrant/mcp-server-qdrant
       commit: c56ae5adf62bb78d852bf7bbcbc5d7b75e2bbe41
       expect:
-        tools: 0
+        tools: 2
         configs: 1
         findings:
             MCPG011: 1
