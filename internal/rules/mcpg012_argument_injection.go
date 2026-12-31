@@ -98,6 +98,9 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 				if e == `"--"` || e == `'--'` {
 					return // everything after "--" is positional
 				}
+				if prog == "npx" && isLiteral(e) && !strings.HasPrefix(e[1:], "-") {
+					return // the package is named: what follows is for it, not for npx
+				}
 				if boundValueRe.MatchString(e) {
 					continue // --since=<value> cannot be read as another option
 				}
@@ -114,6 +117,11 @@ func (r argInjectionRule) CheckTools(f *source.File, tools []source.Tool) []find
 		})
 	}
 	return out
+}
+
+// isLiteral reports whether the element is written as a string, with nothing interpolated.
+func isLiteral(e string) bool {
+	return len(e) > 1 && (e[0] == '"' || e[0] == '\'' || e[0] == '`') && e[len(e)-1] == e[0] && !strings.Contains(e, "${")
 }
 
 // valueFlags lists, per program, options that always take the next argument as their value.
