@@ -328,7 +328,8 @@ func (h *helperState) views(t source.Tool, depth int) []source.Tool {
 	// A link returned by an API is not the model's value, so it is not followed into helpers.
 	follow := func(_, rhs string, taint *taintSet) bool {
 		return !isPaginationLink(strings.TrimPrefix(strings.TrimSpace(rhs), "await "), t) &&
-			!h.buildsValidated(rhs, taint)
+			!h.buildsValidated(rhs, taint) &&
+			!configuredDestination(strings.TrimSpace(rhs), taint)
 	}
 	own := "" // the caller's code, built once: it guards every helper it calls
 	builders := urlBuildersOf(f)

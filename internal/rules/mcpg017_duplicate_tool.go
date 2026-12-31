@@ -58,7 +58,7 @@ func (r duplicateToolRule) Check(f *source.File) []finding.Finding {
 	prev := map[key]int{}
 	var out []finding.Finding
 	for _, t := range f.Tools {
-		if t.Dispatcher || t.Name == "" {
+		if t.Dispatcher || t.Unregistered || t.Name == "" {
 			continue
 		}
 		k := key{t.Kind, t.Name, t.Receiver} // another receiver is another server

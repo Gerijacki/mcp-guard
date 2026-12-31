@@ -183,7 +183,7 @@ func urlHostTainted(arg string, taint *taintSet) string {
 		return ""
 	}
 	// base + path: the first operand decides the host when it is a plain variable.
-	if first := firstOperand(arg); first != "" && plainOperandRe.MatchString(first) {
+	if first := trimmedBaseRe.ReplaceAllString(firstOperand(arg), "$1"); first != "" && plainOperandRe.MatchString(first) {
 		return taint.find(first)
 	}
 	return taint.find(urlHostPart(arg))
@@ -300,7 +300,7 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 	if constTableRe.MatchString(r) || urlPartsRe.MatchString(stmt) || keepsClean(stmt, r, taint) {
 		return false
 	}
-	if taint.find(r) == "" {
+	if taint.find(r) == "" || configuredDestination(r, taint) {
 		return false
 	}
 	if branches := ternaryBranches(r); branches != nil {
@@ -312,13 +312,32 @@ func ssrfPropagates(stmt, rhs string, taint *taintSet) bool {
 			return ssrfPropagates(stmt, args[0], taint) // which may be a conditional
 		}
 	}
-	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) && !joinCallRe.MatchString(r) {
+	if _, ok := sprintfHost(r); !ok && !urlBuildRe.MatchString(r) && !joinCallRe.MatchString(r) &&
+		!trimmedBaseRe.MatchString(firstOperand(r)) {
 		return true
 	}
 	return urlHostTainted(r, taint) != ""
 }
 
 var newURLRe = regexp.MustCompile(`^new\s+URL\s*\(`)
+
+var (
+	// newMetricsClient(ctx, uid): a client of the service the server is configured for.
+	newClientRe   = regexp.MustCompile(`^(?:\w+\.)*[nN]ew\w*Client\s*\(`)
+	destinationRe = regexp.MustCompile(`(?i)url|uri|host|endpoint|base|addr|server|target`)
+	builtOnBaseRe = regexp.MustCompile(`(?i)^(?:\w+\.)*build\w*url\s*\(\s*((?:\w+\.)*\w*base_?url)\s*[,)]`)
+	trimmedBaseRe = regexp.MustCompile(`^strings\.Trim(?:Right|Suffix)\(\s*([\w.]+)\s*,\s*"/"\s*\)$`)
+)
+
+// configuredDestination reports whether rhs, though it is given values of the model, leads
+// where the server's own settings say.
+func configuredDestination(rhs string, taint *taintSet) bool {
+	if m := newClientRe.FindString(rhs); m != "" {
+		return !destinationRe.MatchString(rhs[len(m):])
+	}
+	m := builtOnBaseRe.FindStringSubmatch(rhs)
+	return m != nil && taint.find(m[1]) == ""
+}
 
 var (
 	// client.get(x) on a client made by a cache or a database library is not a request.

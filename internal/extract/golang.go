@@ -67,6 +67,8 @@ func extractGo(f *source.File) []source.Tool {
 		tools = append(tools, t)
 	}
 
+	tools = append(tools, goConstructedTools(f, consumed)...)
+
 	// Tool definitions that were never passed to AddTool in this file: keep the metadata.
 	defs := append(goNewToolRe.FindAllStringIndex(f.Skeleton(), -1), goToolLitRe.FindAllStringIndex(f.Skeleton(), -1)...)
 	for _, m := range defs {

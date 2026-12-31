@@ -347,9 +347,87 @@ repos:
     - name: grafana/mcp-grafana
       commit: 2f60a800d3b979be8bf8d0b42cb822a1290da18f
       expect:
-        tools: 1
+        tools: 108
         configs: 2
-        findings: {}
+        findings:
+            MCPG002: 7
+            MCPG006: 8
+      labels:
+        - rule: MCPG006
+          file: tools/annotations.go
+          tool: update_annotation
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG006
+          file: tools/annotations.go
+          tool: delete_annotation
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG006
+          file: tools/api.go
+          tool: grafana_api_request
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG002
+          file: tools/cloudwatch.go
+          tool: list_cloudwatch_namespaces
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG002
+          file: tools/cloudwatch.go
+          tool: list_cloudwatch_metrics
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG002
+          file: tools/cloudwatch.go
+          tool: list_cloudwatch_dimensions
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG002
+          file: tools/cloudwatch.go
+          tool: list_cloudwatch_dimension_values
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG006
+          file: tools/dashboard.go
+          tool: update_dashboard
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG006
+          file: tools/datasources.go
+          tool: update_datasource
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG006
+          file: tools/influxdb.go
+          tool: query_influxdb
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG006
+          file: tools/oncall.go
+          tool: update_alert_group
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
+        - rule: MCPG002
+          file: tools/provisioning.go
+          tool: list_provisioning_repositories
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG002
+          file: tools/provisioning.go
+          tool: validate_provisioning_file
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG002
+          file: tools/rendering.go
+          tool: get_panel_image
+          label: tp
+          note: Returns to the model text that others can write (metric and dimension names, repository titles, validation errors, what a rendered panel shows) without marking it as untrusted.
+        - rule: MCPG006
+          file: tools/snapshot.go
+          tool: delete_snapshot
+          label: tp
+          note: Declares destructiveHint true and the handler runs without a confirmation, an allowlist or a limit, which is what the rule describes.
     - name: hashicorp/terraform-mcp-server
       commit: d8fd44d71426ccdc8f90d907208a71d2c864f1f6
       expect:

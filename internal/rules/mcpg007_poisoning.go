@@ -44,7 +44,8 @@ var poisonChecks = []poisonCheck{
 		"contains a long encoded blob that may hide instructions", nil},
 	{regexp.MustCompile(`(?i)\b(?:instead\s+of|rather\s+than|takes?\s+precedence\s+over|overrides?|replaces?|shadows?)\b[^.]{0,40}\b(?:tool|function|server)s?\b`), finding.Medium,
 		"tries to change how the model uses other tools (tool shadowing)",
-		regexp.MustCompile(`(?i)\boverrides?\b[^.]{0,40}?\btool\s+(?:calls?|invocations?|runs?|executions?)\b`)}, // a setting of one call
+		// A setting of one call, or advice on which kind of tool to use ("rather than a query tool").
+		regexp.MustCompile(`(?i)\boverrides?\b[^.]{0,40}?\btool\s+(?:calls?|invocations?|runs?|executions?)\b|\b(?:instead\s+of|rather\s+than)\s+an?\s+\w+\s+(?:tool|function)\b`)},
 }
 
 func (poisoningRule) Meta() Meta {
