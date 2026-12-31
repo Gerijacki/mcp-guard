@@ -156,7 +156,16 @@ func extractPython(f *source.File) []source.Tool {
 		}
 		applied := pyAppliedRe.FindStringSubmatch(s[close+1 : min(len(s), close+200)])
 		if applied == nil {
-			continue
+			// x.tool(fn, name=...) registers fn too.
+			first := pyFirstNameRe.FindStringSubmatch(s[open+1 : close])
+			if first == nil || !strings.Contains(s, "mcp") {
+				continue
+			}
+			target, ok := pyDefinedAs(s, first[1])
+			if !ok {
+				continue
+			}
+			applied = []string{"", target}
 		}
 		defRe := cachedRegexp(`(?m)^([ \t]*)(?:async[ \t]+)?def[ \t]+(` + regexp.QuoteMeta(applied[1]) + `)[ \t]*\(`)
 		loc := defRe.FindStringSubmatchIndex(s)
@@ -373,4 +382,27 @@ func without(xs []string, drop string) []string {
 		}
 	}
 	return out
+}
+
+// The first argument, when it is a plain name and not the only thing that could be said.
+var pyFirstNameRe = regexp.MustCompile(`^\s*(?:self\.)?([A-Za-z_]\w*)\s*(?:,|$)`)
+
+// pyDefinedAs follows "name = other" and "name = wrap(other, ...)" back to the name a def of
+// the file has.
+func pyDefinedAs(s, name string) (string, bool) {
+	seen := map[string]bool{}
+	for !seen[name] {
+		seen[name] = true
+		if cachedRegexp(`(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+` + regexp.QuoteMeta(name) + `[ \t]*\(`).MatchString(s) {
+			return name, true
+		}
+		assigned := cachedRegexp(`(?m)^[ \t]*` + regexp.QuoteMeta(name) + `[ \t]*=[ \t]*(?:[\w.]+\(\s*)?([A-Za-z_]\w*)\s*(?:[,)#]|$)`)
+		for _, m := range assigned.FindAllStringSubmatch(s, -1) {
+			if m[1] != name {
+				name = m[1]
+				break
+			}
+		}
+	}
+	return "", false
 }
