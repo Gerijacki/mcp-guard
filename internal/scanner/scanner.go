@@ -288,8 +288,8 @@ func Scan(opts Options) (*Result, error) {
 
 	// analyze runs the rules on f and records the outcome. resolve may be nil.
 	var pending []rules.CrossCall
-	analyze := func(f *source.File, resolve rules.Resolver) {
-		o := runSafe(f, rulesFor(active, opts, f.Path), opts, resolve)
+	analyze := func(f *source.File, resolve rules.Resolver, extra []finding.Finding) {
+		o := runSafe(f, rulesFor(active, opts, f.Path), opts, resolve, extra)
 		mu.Lock()
 		res.account(f, o)
 		pending = append(pending, o.pending...)
@@ -300,7 +300,7 @@ func Scan(opts Options) (*Result, error) {
 		parallel(len(paths), func(i int) {
 			if f := prepare(paths[i]); f != nil {
 				promoteTools([]*source.File{f})
-				analyze(f, nil)
+				analyze(f, nil, nil)
 			}
 		})
 	} else {
@@ -315,7 +315,14 @@ func Scan(opts Options) (*Result, error) {
 		sort.Slice(units, func(i, j int) bool { return units[i].Path < units[j].Path })
 		promoteTools(units)
 		ix := buildIndex(units)
-		parallel(len(units), func(i int) { analyze(units[i], ix.resolve) })
+		wants := make([][]rules.ImportRule, len(units))
+		// Every such rule is about MCP requests served by hand: most projects name none.
+		if slices.ContainsFunc(units, func(f *source.File) bool { return strings.Contains(f.Content, "tools/call") }) {
+			parallel(len(units), func(i int) { wants[i] = importWants(units[i], active, opts) })
+		}
+		// Sequential: it reads several files at once.
+		extra := res.checkImports(opts, units, wants, ix)
+		parallel(len(units), func(i int) { analyze(units[i], ix.resolve, extra[units[i]]) })
 		res.checkCross(active, opts, pending, ix.resolve)
 	}
 
@@ -390,6 +397,40 @@ func (res *Result) account(f *source.File, o outcome) {
 			res.Inventory = append(res.Inventory, FileInventory{File: f.Path, Tools: f.Tools, Servers: f.Servers})
 		}
 	}
+}
+
+// importWants lists the rules that judge f together with what it imports. It reads f only, so
+// it can run for several files at once.
+func importWants(f *source.File, active []rules.Rule, opts Options) []rules.ImportRule {
+	var out []rules.ImportRule
+	for _, r := range rulesFor(active, opts, f.Path) {
+		if ir, ok := r.(rules.ImportRule); ok && ir.Imports(f) && source.HasLocalImports(f) {
+			out = append(out, ir)
+		}
+	}
+	return out
+}
+
+// checkImports runs those rules. A file with a local import that was not scanned is left
+// alone: the guard may be in it.
+func (res *Result) checkImports(opts Options, units []*source.File, wants [][]rules.ImportRule, ix *index) map[*source.File][]finding.Finding {
+	out := map[*source.File][]finding.Finding{}
+	for i, f := range units {
+		for _, ir := range wants[i] {
+			o := guarded(opts.FileTimeout, func() outcome {
+				imported, complete := ix.imports(f)
+				if !complete {
+					return outcome{}
+				}
+				return outcome{fs: ir.CheckImports(f, imported)}
+			})
+			if o.reason != "" {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("%s: imported files were not analyzed, %s", f.Path, o.reason))
+			}
+			out[f] = append(out[f], o.fs...)
+		}
+	}
+	return out
 }
 
 // checkCross runs phase 3: helpers reached from other files, in rounds of increasing depth.
@@ -512,13 +553,13 @@ func extractSafe(f *source.File, opts Options) outcome {
 
 // runSafe runs the rules on an extracted file. With a resolver it also records the calls into
 // helpers defined in other files.
-func runSafe(f *source.File, active []rules.Rule, opts Options, resolve rules.Resolver) outcome {
+func runSafe(f *source.File, active []rules.Rule, opts Options, resolve rules.Resolver, extra []finding.Finding) outcome {
 	return guarded(opts.FileTimeout, func() outcome {
 		var pending []rules.CrossCall
 		if resolve != nil {
 			pending = rules.PendingCalls(f, resolve)
 		}
-		var out []finding.Finding
+		out := slices.Clip(extra)
 		for _, r := range active {
 			out = append(out, r.Check(f)...)
 		}

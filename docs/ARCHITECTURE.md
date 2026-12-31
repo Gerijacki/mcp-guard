@@ -9,6 +9,7 @@ cli ──> config ──> scanner.Scan
                      │ walk files (skip deps, build output, tests, --ignore globs, binaries, >1 MiB)
                      │ phase 1, parallel:  source.NewFile + extract.Extract (tools, funcs, servers)
                      │                      then an index of function definitions across files
+                     │                      then, in order: rules that judge a file with what it imports
                      │ phase 2, parallel:  rules[*].Check per file (+ calls into other files noted),
                      │                      suppress  (inline "mcp-guard:ignore" comments)
                      │ phase 3, rounds:    helpers defined in other files, one defining file at a time
@@ -91,6 +92,7 @@ A tool that hands a tainted value to a helper is analyzed *through* the helper: 
 - **Methods on objects:** `object.method(...)` is followed only when the file says which class the object is (`x = Repo()`, `this.repo = new Repo()`, a typed field or parameter) and that class and method are unique. Factories, injected untyped objects and inheritance are not followed.
 - **Table lookups:** what an assignment takes from a table that is not tainted (`config = servers[name]`, directly or through a same-file function that only returns such an entry) is not model input: the model picks the entry, not what is in it.
 - **Go handlers and packages:** besides registrations, any function taking an SDK request type and returning its result type is analyzed as a handler (by the data-flow rules only). A call into another directory is followed when the file imports that package and the function name is unique.
+- **Imports for hand-written servers:** MCPG018 judges the HTTP handler of a server without an SDK together with the project files it imports (`rules.ImportRule`, three levels, resolved by path). Path aliases are not resolved, and then nothing is reported.
 - **No cross-file config for MCPG008:** auth configured in another module is not seen.
 - **Static descriptions only:** a description built at runtime (f-strings, constants from another module) is invisible to MCPG007 and MCPG016.
 

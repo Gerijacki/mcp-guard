@@ -10,7 +10,7 @@ import (
 
 // MCPG018: a local HTTP transport that does not check Origin or Host.
 //
-// Two cases. A transport wired by hand that no SDK version protects by itself; FastMCP,
+// Three cases; servers written by hand are in mcpg018_handwritten.go. A transport wired by hand that no SDK version protects by itself; FastMCP,
 // createMcpExpressApp and the Go SDK handlers do it in recent versions, and the version in use
 // is not known from one file. And a server that turns that protection off.
 type dnsRebindingRule struct{}
@@ -46,10 +46,10 @@ func (dnsRebindingRule) Meta() Meta {
 		ID:       "MCPG018",
 		Name:     "dns-rebinding",
 		Severity: finding.Medium,
-		Summary:  "Local HTTP transport that does not check the Origin or Host header",
+		Summary:  "HTTP transport that does not check the Origin or Host header",
 		Description: "The server wires an MCP HTTP or SSE transport into its own web server on localhost, " +
-			"or turns off the protection its SDK has, without authentication and without checking the Origin " +
-			"or Host header. Binding to localhost does not keep web pages out: with DNS rebinding, a page the " +
+			"turns off the protection its SDK has, or answers JSON-RPC itself over HTTP, without authentication " +
+			"and without checking the Origin or Host header. Binding to localhost does not keep web pages out: with DNS rebinding, a page the " +
 			"user visits can send requests to the server and call its tools.",
 		Remediation: "Reject requests whose Host or Origin is not expected: use createMcpExpressApp() or " +
 			"hostHeaderValidation() in TypeScript, pass security_settings=TransportSecuritySettings(...) in " +
@@ -62,6 +62,12 @@ func (dnsRebindingRule) Meta() Meta {
 func (r dnsRebindingRule) Check(f *source.File) []finding.Finding {
 	if out := r.switchedOff(f); out != nil {
 		return out
+	}
+	// A handler that imports other files of the project is judged with them (CheckImports).
+	if strings.Contains(f.Content, "tools/call") && !source.HasLocalImports(f) && r.Imports(f) {
+		if out := r.CheckImports(f, nil); out != nil {
+			return out
+		}
 	}
 	transport := rawTransportRe[f.Language]
 	if transport == nil || !containsAny(f.Content, "Transport", "StreamableHTTPSessionManager") || !transport.MatchString(f.Content) {

@@ -221,6 +221,7 @@ repos:
         findings:
             MCPG006: 1
             MCPG011: 1
+            MCPG018: 1
       labels:
         - rule: MCPG006
           file: src/examples/addition.ts
@@ -231,6 +232,10 @@ repos:
           file: .roo/mcp.json
           label: tp
           note: Client config launches an unpinned npm/PyPI package or Docker image (low severity, exactly what the rule describes).
+        - rule: MCPG018
+          file: src/edge/index.ts
+          label: tp
+          note: Edge server that answers JSON-RPC itself and reads no Origin or Host header, which the MCP transport requires of a server. It matters when it runs on localhost.
     - name: modelcontextprotocol/inspector
       commit: ae865a19178ddf6f375780a02e9c77c4cf4da184
       expect:

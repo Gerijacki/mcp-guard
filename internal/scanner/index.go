@@ -19,6 +19,9 @@ type index struct {
 	byName map[string][]entry
 	goPath map[string]string       // directory -> Go import path
 	byStem map[string]*source.File // TypeScript files by import path
+	// Python files by import path and by its last part.
+	pyByStem map[string]*source.File
+	pySuffix map[string][]*source.File
 	// What each file imports, read while the index is built: resolve runs for several files at
 	// once and must not write to any of them.
 	modules map[*source.File]map[string]module
@@ -32,6 +35,7 @@ type entry struct {
 
 func buildIndex(files []*source.File) *index {
 	ix := &index{byName: map[string][]entry{}, goPath: goImportPaths(files), byStem: map[string]*source.File{},
+		pyByStem: map[string]*source.File{}, pySuffix: map[string][]*source.File{},
 		modules: map[*source.File]map[string]module{}, named: map[*source.File]map[string]string{}}
 	for _, f := range files {
 		if !f.Language.IsCode() {
@@ -39,6 +43,10 @@ func buildIndex(files []*source.File) *index {
 		}
 		if f.Language == source.TypeScript {
 			ix.byStem[stem(f)] = f
+		}
+		if f.Language == source.Python {
+			ix.pyByStem[stem(f)] = f
+			ix.pySuffix[path.Base(stem(f))] = append(ix.pySuffix[path.Base(stem(f))], f)
 		}
 		ix.modules[f], ix.named[f] = modules(f), namedImports(f)
 		handlers := map[[2]int]bool{}
