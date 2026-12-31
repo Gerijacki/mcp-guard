@@ -688,6 +688,13 @@ func scriptLanguage(p string) source.Language {
 // computes fingerprints and sorts. Identical findings on identical lines of one file get
 // distinct fingerprints (an occurrence index), so a baseline can tell them apart.
 func postprocess(fs []finding.Finding, opts Options) []finding.Finding {
+	for i := range fs {
+		fs[i].ComputeFingerprint()
+	}
+	// A downloaded package is judged as published: what its author ignores is in it.
+	if !opts.Published {
+		lowerIgnoredEnv(fs)
+	}
 	seen := map[string]bool{}
 	out := make([]finding.Finding, 0, len(fs))
 	for _, fd := range fs {
@@ -702,7 +709,6 @@ func postprocess(fs []finding.Finding, opts Options) []finding.Finding {
 			continue
 		}
 		seen[key] = true
-		fd.ComputeFingerprint()
 		out = append(out, fd)
 	}
 	finding.Sort(out)
