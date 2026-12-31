@@ -200,15 +200,25 @@ func extractTypeScript(f *source.File) []source.Tool {
 		// not borrow the inputSchema of the registration that follows it.
 		end = enclosingEnd(skeleton, m[1], end)
 		seg := s[m[1]:end]
-		if !strings.Contains(seg, "inputSchema") && !strings.Contains(seg, "input_schema") {
+		object, runnable := tsToolObject(f, m[0])
+		if runnable {
+			seg = s[object.open : object.close+1] // nested "name" keys do not cut it short
+		} else if !strings.Contains(seg, "inputSchema") && !strings.Contains(seg, "input_schema") {
 			continue
 		}
 		t := source.Tool{Name: name, Line: f.LineAt(m[0]), Annotations: parseHints(seg),
 			ParamDescriptions: schemaDescriptions(seg, source.TypeScript)}
+		segStart := m[1]
+		if runnable {
+			segStart = object.open
+		}
 		if d, off, ok := keyString(seg, "description", source.TypeScript); ok {
-			t.Description, t.DescriptionLine = d, f.LineAt(m[1]+off)
+			t.Description, t.DescriptionLine = d, f.LineAt(segStart+off)
 		}
 		t.DescriptionDynamic = t.Description == "" && hasKey(seg, "description")
+		if runnable {
+			setToolHandler(f, &t, object)
+		}
 		tools = append(tools, t)
 	}
 	return tools
