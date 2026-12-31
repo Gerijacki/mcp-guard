@@ -43,4 +43,6 @@ In server code, read credentials from the environment or a secret manager at sta
 - **Command-line and URL secrets in client configs:** a credential-looking flag in `args` (`"--api-key", "…"`, `--token=…`) and a key in the query string of a server `url` (`?api_key=…`), which also end up in logs and shell history.
 - **Generic assignments** such as `api_key = "..."` or `"SECRET": "..."` (and unquoted `password: value` in YAML), filtered by entropy, character mix and a placeholder list (`your-key-here`, `${VAR}`, `<token>`, `changeme`, …).
 
+In a git work tree, a secret in an env file that git ignores and no commit ever had is reported as **low**: that is where a developer's secrets belong, though they stay in clear text. It keeps its severity when the file is tracked, was committed at some point, or git cannot be asked, and in `npm:`, `pypi:` and `github:` targets. The git calls only read, with the repository's configuration kept from running programs.
+
 Snippets in reports are redacted. Files named like `*.example`, `*.sample` or `*.template` are only checked for known formats, and test files are skipped unless `--include-tests` is set.
