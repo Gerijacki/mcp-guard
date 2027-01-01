@@ -173,6 +173,35 @@ func TestChangedSince(t *testing.T) {
 	}
 }
 
+// Git quotes non-ASCII paths in its output unless -z is given; the quoted spelling
+// must not make --changed-since silently skip those files.
+func TestChangedSinceNonASCIIPaths(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	writeTemp(t, dir, "old.py", vulnServer)
+	writeTemp(t, dir, "旧文件.py", vulnServer)
+	git("add", ".")
+	git("commit", "-q", "-m", "init")
+	// A modified tracked file and an untracked file, both with non-ASCII names.
+	writeTemp(t, dir, "旧文件.py", strings.ReplaceAll(vulnServer, "def run", "def run2"))
+	writeTemp(t, dir, "新文件.py", strings.ReplaceAll(vulnServer, "def run", "def run3"))
+
+	_, out, _ := run("scan", dir, "--changed-since", "HEAD", "-f", "json", "--fail-on", "none")
+	if !strings.Contains(out, "旧文件.py") || !strings.Contains(out, "新文件.py") || strings.Contains(out, "old.py") {
+		t.Errorf("both non-ASCII changed files should be scanned, old.py should not:\n%s", out)
+	}
+}
+
 func TestConfigOverridesAndReasonFlag(t *testing.T) {
 	dir := t.TempDir()
 	writeTemp(t, dir, "src/server.py", vulnServer)
